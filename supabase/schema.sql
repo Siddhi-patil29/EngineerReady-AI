@@ -19,27 +19,28 @@ create policy "Students can view their own profile"
   on public.student_profiles
   for select
   to authenticated
-  using (auth.uid() = id);
+  using ((select auth.uid()) = id);
 
 drop policy if exists "Students can insert their own profile" on public.student_profiles;
 create policy "Students can insert their own profile"
   on public.student_profiles
   for insert
   to authenticated
-  with check (auth.uid() = id);
+  with check ((select auth.uid()) = id);
 
 drop policy if exists "Students can update their own profile" on public.student_profiles;
 create policy "Students can update their own profile"
   on public.student_profiles
   for update
   to authenticated
-  using (auth.uid() = id)
-  with check (auth.uid() = id);
+  using ((select auth.uid()) = id)
+  with check ((select auth.uid()) = id);
 
 -- Keep updated_at current on profile edits
 create or replace function public.set_updated_at()
 returns trigger
 language plpgsql
+set search_path = public
 as $$
 begin
   new.updated_at = now();
@@ -95,7 +96,7 @@ begin
 end;
 $$;
 
-revoke all on function public.handle_new_student() from public;
+revoke all on function public.handle_new_student() from public, anon, authenticated;
 
 drop trigger if exists on_auth_user_created on auth.users;
 create trigger on_auth_user_created
