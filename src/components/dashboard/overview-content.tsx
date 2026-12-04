@@ -1,0 +1,414 @@
+"use client";
+
+import { useState } from "react";
+import Link from "next/link";
+import {
+  Activity,
+  ArrowRight,
+  Award,
+  BookOpen,
+  Calendar,
+  Compass,
+  Info,
+  Layers,
+  Target,
+} from "lucide-react";
+import { ENGINEERING_BRANCHES } from "@/data/branches";
+import { PLATFORM_MODULES } from "@/data/modules";
+import { ModuleIcon } from "@/components/shared/module-icon";
+import {
+  ReadinessChart,
+  type CompetencyDimension,
+} from "@/components/dashboard/readiness-chart";
+import type { DashboardUserSummary } from "@/components/dashboard/topbar";
+import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
+import {
+  Card,
+  CardContent,
+  CardDescription,
+  CardHeader,
+  CardTitle,
+} from "@/components/ui/card";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
+
+interface OverviewContentProps {
+  user: DashboardUserSummary;
+}
+
+const BRANCH_WEIGHTS: Record<string, CompetencyDimension[]> = {
+  "cse-it": [
+    {
+      label: "Data Structures, Algorithms & Coding",
+      targetWeight: 90,
+      currentBaseline: 0,
+      description: "Problem-solving speed, edge cases, and complexity analysis.",
+    },
+    {
+      label: "CS Fundamentals & System Design",
+      targetWeight: 82,
+      currentBaseline: 0,
+      description: "OS, DBMS, Networks, and clean service architecture.",
+    },
+    {
+      label: "Technical Communication & STAR",
+      targetWeight: 78,
+      currentBaseline: 0,
+      description: "Explaining tradeoffs and project ownership clearly.",
+    },
+    {
+      label: "ATS Resume & Project Impact",
+      targetWeight: 85,
+      currentBaseline: 0,
+      description: "Quantified outcomes, repo hygiene, and keyword match.",
+    },
+  ],
+  default: [
+    {
+      label: "Core Engineering Fundamentals",
+      targetWeight: 88,
+      currentBaseline: 0,
+      description: "Branch domain theory, standards, and practical problem solving.",
+    },
+    {
+      label: "Applied Tools & Lab / Project Depth",
+      targetWeight: 82,
+      currentBaseline: 0,
+      description: "CAD/CAE, simulation, firmware, or domain toolchain fluency.",
+    },
+    {
+      label: "Technical Communication & Interview Clarity",
+      targetWeight: 76,
+      currentBaseline: 0,
+      description: "Structured defense of design choices and behavioral responses.",
+    },
+    {
+      label: "Aptitude & Placement Readiness",
+      targetWeight: 80,
+      currentBaseline: 0,
+      description: "Quantitative reasoning, ATS resume quality, and role alignment.",
+    },
+  ],
+};
+
+export function OverviewContent({ user }: OverviewContentProps) {
+  const [selectedBranchId, setSelectedBranchId] = useState(
+    ENGINEERING_BRANCHES.some((b) => b.id === user.branchId)
+      ? user.branchId
+      : "cse-it"
+  );
+
+  const activeBranch =
+    ENGINEERING_BRANCHES.find((b) => b.id === selectedBranchId) ??
+    ENGINEERING_BRANCHES[0];
+
+  const dimensions =
+    BRANCH_WEIGHTS[activeBranch.id] ?? BRANCH_WEIGHTS.default;
+
+  return (
+    <div className="space-y-6">
+      {/* Guest Preview Notice */}
+      {!user.isAuthenticated && (
+        <div className="flex flex-col gap-3 rounded-xl border border-blue-200 bg-electric-50/80 p-4 sm:flex-row sm:items-center sm:justify-between">
+          <div className="flex items-start gap-3">
+            <Info className="h-5 w-5 text-electric-500 shrink-0 mt-0.5" />
+            <div>
+              <p className="text-sm font-semibold text-navy-900">
+                You are viewing the Phase 1 Student Dashboard UI in Preview Mode
+              </p>
+              <p className="mt-0.5 text-xs text-slate-600">
+                Sign in or connect Supabase in{" "}
+                <code className="font-mono bg-white px-1 py-0.5 rounded border border-blue-100">
+                  .env.local
+                </code>{" "}
+                to save your profile and track future assessment sessions.
+              </p>
+            </div>
+          </div>
+          <div className="flex items-center gap-2 shrink-0">
+            <Button variant="outline" size="sm" asChild>
+              <Link href="/login">Sign in</Link>
+            </Button>
+            <Button variant="electric" size="sm" asChild>
+              <Link href="/signup">Create Account</Link>
+            </Button>
+          </div>
+        </div>
+      )}
+
+      {/* Welcome Header & Branch Context Switcher */}
+      <div className="flex flex-col gap-4 rounded-2xl border border-slate-200 bg-white p-6 shadow-2xs lg:flex-row lg:items-center lg:justify-between">
+        <div className="space-y-1.5">
+          <div className="flex flex-wrap items-center gap-2">
+            <Badge variant="electric" className="font-mono">
+              {activeBranch.code}
+            </Badge>
+            <span className="text-xs font-medium text-slate-500">
+              Class of {user.graduationYear}
+            </span>
+          </div>
+          <h2 className="text-2xl font-bold tracking-tight text-navy-900">
+            Welcome, {user.fullName}
+          </h2>
+          <p className="text-sm text-slate-600 max-w-2xl">
+            {activeBranch.name} — {activeBranch.tagline}
+          </p>
+        </div>
+
+        <div className="w-full lg:w-72 space-y-1.5">
+          <label
+            htmlFor="dashboard-branch-select"
+            className="text-xs font-semibold uppercase tracking-wider text-slate-500"
+          >
+            Active Engineering Track
+          </label>
+          <Select
+            value={selectedBranchId}
+            onValueChange={setSelectedBranchId}
+          >
+            <SelectTrigger id="dashboard-branch-select">
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              {ENGINEERING_BRANCHES.map((branch) => (
+                <SelectItem key={branch.id} value={branch.id}>
+                  {branch.code} — {branch.shortName}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+        </div>
+      </div>
+
+      {/* Baseline KPI Strip (Honest 0 / Starter States) */}
+      <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+        <Card>
+          <CardHeader className="flex flex-row items-center justify-between pb-2">
+            <CardDescription className="text-xs font-semibold uppercase tracking-wider text-slate-500">
+              Readiness Score
+            </CardDescription>
+            <Target className="h-4 w-4 text-electric-500" />
+          </CardHeader>
+          <CardContent>
+            <div className="text-2xl font-bold text-navy-900 font-mono">
+              -- / 100
+            </div>
+            <p className="mt-1 text-xs text-slate-500">
+              Baseline pending first diagnostic module
+            </p>
+          </CardContent>
+        </Card>
+
+        <Card>
+          <CardHeader className="flex flex-row items-center justify-between pb-2">
+            <CardDescription className="text-xs font-semibold uppercase tracking-wider text-slate-500">
+              Completed Sessions
+            </CardDescription>
+            <Activity className="h-4 w-4 text-electric-500" />
+          </CardHeader>
+          <CardContent>
+            <div className="text-2xl font-bold text-navy-900 font-mono">0</div>
+            <p className="mt-1 text-xs text-slate-500">
+              Coaching & mock interviews launch in Phases 2–3
+            </p>
+          </CardContent>
+        </Card>
+
+        <Card>
+          <CardHeader className="flex flex-row items-center justify-between pb-2">
+            <CardDescription className="text-xs font-semibold uppercase tracking-wider text-slate-500">
+              Target Roles Mapped
+            </CardDescription>
+            <Award className="h-4 w-4 text-electric-500" />
+          </CardHeader>
+          <CardContent>
+            <div className="text-2xl font-bold text-navy-900 font-mono">
+              {activeBranch.targetRoles.length}
+            </div>
+            <p className="mt-1 text-xs text-slate-500 truncate">
+              {activeBranch.targetRoles[0]} & more
+            </p>
+          </CardContent>
+        </Card>
+
+        <Card>
+          <CardHeader className="flex flex-row items-center justify-between pb-2">
+            <CardDescription className="text-xs font-semibold uppercase tracking-wider text-slate-500">
+              Platform Foundation
+            </CardDescription>
+            <Layers className="h-4 w-4 text-electric-500" />
+          </CardHeader>
+          <CardContent>
+            <div className="text-2xl font-bold text-navy-900 font-mono">
+              Phase 1
+            </div>
+            <p className="mt-1 text-xs text-slate-500">
+              8 module routes wired & ready for rollout
+            </p>
+          </CardContent>
+        </Card>
+      </div>
+
+      {/* Main Two-Column Section: Competency Chart + Branch Focus */}
+      <div className="grid gap-6 lg:grid-cols-12">
+        <Card className="lg:col-span-7">
+          <CardHeader>
+            <div className="flex items-center justify-between gap-2">
+              <div>
+                <CardTitle className="text-lg">
+                  Target Competency Blueprint
+                </CardTitle>
+                <CardDescription>
+                  Role benchmarks for {activeBranch.shortName} alongside your
+                  recorded assessment scores.
+                </CardDescription>
+              </div>
+              <Badge variant="outline" className="font-mono text-[11px]">
+                0% Recorded
+              </Badge>
+            </div>
+          </CardHeader>
+          <CardContent>
+            <ReadinessChart
+              dimensions={dimensions}
+              branchCode={activeBranch.code}
+            />
+          </CardContent>
+        </Card>
+
+        <div className="lg:col-span-5 space-y-6">
+          <Card>
+            <CardHeader>
+              <div className="flex items-center gap-2">
+                <BookOpen className="h-4 w-4 text-electric-500" />
+                <CardTitle className="text-lg">
+                  {activeBranch.code} Core Focus Areas
+                </CardTitle>
+              </div>
+              <CardDescription>
+                Key technical subjects and standards prioritized for your track.
+              </CardDescription>
+            </CardHeader>
+            <CardContent className="space-y-4">
+              <div>
+                <p className="text-xs font-semibold uppercase tracking-wider text-slate-500 mb-2">
+                  Core Subjects
+                </p>
+                <div className="flex flex-wrap gap-1.5">
+                  {activeBranch.coreSubjects.map((subject) => (
+                    <Badge key={subject} variant="secondary">
+                      {subject}
+                    </Badge>
+                  ))}
+                </div>
+              </div>
+
+              <div>
+                <p className="text-xs font-semibold uppercase tracking-wider text-slate-500 mb-2">
+                  Tools & Standards
+                </p>
+                <div className="flex flex-wrap gap-1.5">
+                  {activeBranch.toolsAndStandards.map((tool) => (
+                    <span
+                      key={tool}
+                      className="rounded-md border border-slate-200 bg-slate-50 px-2.5 py-1 font-mono text-xs text-slate-700"
+                    >
+                      {tool}
+                    </span>
+                  ))}
+                </div>
+              </div>
+
+              <div className="rounded-xl border border-slate-200 bg-slate-50/70 p-3.5">
+                <p className="text-xs font-semibold text-navy-900">
+                  Interview Focus
+                </p>
+                <p className="mt-1 text-xs leading-relaxed text-slate-600">
+                  {activeBranch.interviewFocus}
+                </p>
+              </div>
+            </CardContent>
+          </Card>
+
+          {/* Honest Empty State for Recent Activity */}
+          <Card>
+            <CardHeader>
+              <div className="flex items-center gap-2">
+                <Calendar className="h-4 w-4 text-electric-500" />
+                <CardTitle className="text-lg">Recent Activity</CardTitle>
+              </div>
+            </CardHeader>
+            <CardContent>
+              <div className="flex flex-col items-center justify-center rounded-xl border border-dashed border-slate-200 bg-slate-50/60 px-4 py-8 text-center">
+                <Compass className="h-8 w-8 text-slate-400 mb-2.5" />
+                <p className="text-sm font-semibold text-navy-900">
+                  No practice sessions recorded yet
+                </p>
+                <p className="mt-1 max-w-xs text-xs text-slate-500 leading-relaxed">
+                  As AI coaching, mock interviews, and mock tests are enabled in
+                  upcoming phases, your session history will appear here.
+                </p>
+              </div>
+            </CardContent>
+          </Card>
+        </div>
+      </div>
+
+      {/* All 8 Career Modules Grid */}
+      <div className="space-y-4">
+        <div className="flex flex-col gap-1 sm:flex-row sm:items-center sm:justify-between">
+          <div>
+            <h3 className="text-lg font-bold text-navy-900">
+              Platform Modules
+            </h3>
+            <p className="text-sm text-slate-600">
+              Navigate any module below to review its Phase roadmap and
+              capabilities.
+            </p>
+          </div>
+          <Button variant="outline" size="sm" asChild>
+            <Link href="/dashboard/settings">Profile & Environment Status</Link>
+          </Button>
+        </div>
+
+        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+          {PLATFORM_MODULES.map((mod) => (
+            <Link
+              key={mod.slug}
+              href={`/dashboard/${mod.slug}`}
+              className="group flex flex-col justify-between rounded-xl border border-slate-200 bg-white p-5 shadow-2xs transition-all hover:border-blue-300 hover:shadow-sm"
+            >
+              <div>
+                <div className="flex items-center justify-between gap-2 mb-4">
+                  <div className="flex h-10 w-10 items-center justify-center rounded-lg bg-electric-50 text-electric-500 border border-blue-100 group-hover:bg-electric-500 group-hover:text-white transition-colors">
+                    <ModuleIcon name={mod.iconName} className="h-5 w-5" />
+                  </div>
+                  <Badge variant="secondary" className="font-mono text-[11px]">
+                    {mod.phaseLabel}
+                  </Badge>
+                </div>
+                <h4 className="text-sm font-bold text-navy-900 group-hover:text-electric-500 transition-colors">
+                  {mod.title}
+                </h4>
+                <p className="mt-1.5 text-xs leading-relaxed text-slate-600">
+                  {mod.description}
+                </p>
+              </div>
+
+              <div className="mt-4 pt-3 border-t border-slate-100 flex items-center justify-between text-xs font-semibold text-navy-900 group-hover:text-electric-500">
+                <span>Open module</span>
+                <ArrowRight className="h-3.5 w-3.5 transition-transform group-hover:translate-x-0.5" />
+              </div>
+            </Link>
+          ))}
+        </div>
+      </div>
+    </div>
+  );
+}
