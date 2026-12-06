@@ -13,6 +13,7 @@ import {
   Layers,
   Mic,
   Target,
+  Video,
 } from "lucide-react";
 import { ENGINEERING_BRANCHES } from "@/data/branches";
 import { PLATFORM_MODULES } from "@/data/modules";
@@ -41,9 +42,10 @@ import {
 
 export interface DashboardActivityItem {
   id: string;
-  prompt_title: string;
-  prompt_category: string;
-  overall_score: number;
+  kind: "communication" | "interview";
+  title: string;
+  score: number | null;
+  status: "completed" | "in_progress";
   created_at: string;
 }
 
@@ -54,20 +56,21 @@ interface OverviewContentProps {
 
 function buildDimensions(
   branchId: string,
-  communicationAvg: number
+  communicationAvg: number,
+  interviewAvg: number
 ): CompetencyDimension[] {
   if (branchId === "cse-it") {
     return [
       {
         label: "Data Structures, Algorithms & Coding",
         targetWeight: 90,
-        currentBaseline: 0,
+        currentBaseline: interviewAvg,
         description: "Problem-solving speed, edge cases, and complexity analysis.",
       },
       {
         label: "CS Fundamentals & System Design",
         targetWeight: 82,
-        currentBaseline: 0,
+        currentBaseline: interviewAvg,
         description: "OS, DBMS, Networks, and clean service architecture.",
       },
       {
@@ -89,7 +92,7 @@ function buildDimensions(
     {
       label: "Core Engineering Fundamentals",
       targetWeight: 88,
-      currentBaseline: 0,
+      currentBaseline: interviewAvg,
       description: "Branch domain theory, standards, and practical problem solving.",
     },
     {
@@ -127,16 +130,44 @@ export function OverviewContent({
     ENGINEERING_BRANCHES.find((b) => b.id === selectedBranchId) ??
     ENGINEERING_BRANCHES[0];
 
-  const completedCount = recentSessions.length;
+  const completedComm = recentSessions.filter(
+    (s) => s.kind === "communication" && typeof s.score === "number"
+  );
+  const completedInterviews = recentSessions.filter(
+    (s) => s.kind === "interview" && s.status === "completed" && typeof s.score === "number"
+  );
+
   const communicationAvg =
-    completedCount > 0
+    completedComm.length > 0
       ? Math.round(
-          recentSessions.reduce((sum, s) => sum + s.overall_score, 0) /
-            completedCount
+          completedComm.reduce((sum, s) => sum + (s.score ?? 0), 0) /
+            completedComm.length
         )
       : 0;
 
-  const dimensions = buildDimensions(activeBranch.id, communicationAvg);
+  const interviewAvg =
+    completedInterviews.length > 0
+      ? Math.round(
+          completedInterviews.reduce((sum, s) => sum + (s.score ?? 0), 0) /
+            completedInterviews.length
+        )
+      : 0;
+
+  const scoredAll = [...completedComm, ...completedInterviews];
+  const overallAvg =
+    scoredAll.length > 0
+      ? Math.round(
+          scoredAll.reduce((sum, s) => sum + (s.score ?? 0), 0) /
+            scoredAll.length
+        )
+      : null;
+
+  const completedTotal = completedComm.length + completedInterviews.length;
+  const dimensions = buildDimensions(
+    activeBranch.id,
+    communicationAvg,
+    interviewAvg
+  );
 
   return (
     <div className="space-y-6">
@@ -151,7 +182,7 @@ export function OverviewContent({
               </p>
               <p className="mt-0.5 text-xs text-slate-600">
                 Sign in or create an account to save your engineering branch
-                profile and unlock live AI Communication Coach evaluations.
+                profile and run AI Communication Coach &amp; Mock Interviews.
               </p>
             </div>
           </div>
@@ -220,20 +251,20 @@ export function OverviewContent({
         <Card>
           <CardHeader className="flex flex-row items-center justify-between pb-2">
             <CardDescription className="text-xs font-semibold uppercase tracking-wider text-slate-500">
-              Communication Avg
+              Readiness Average
             </CardDescription>
             <Target className="h-4 w-4 text-electric-500" />
           </CardHeader>
           <CardContent>
             <div className="text-2xl font-bold text-navy-900 font-mono">
-              {completedCount > 0 ? `${communicationAvg} / 100` : "-- / 100"}
+              {overallAvg !== null ? `${overallAvg} / 100` : "-- / 100"}
             </div>
             <p className="mt-1 text-xs text-slate-500">
-              {completedCount > 0
-                ? `Across ${completedCount} evaluated coaching session${
-                    completedCount === 1 ? "" : "s"
+              {overallAvg !== null
+                ? `Across ${completedTotal} evaluated session${
+                    completedTotal === 1 ? "" : "s"
                   }`
-                : "Complete a Communication Coach drill to score"}
+                : "Complete a Coach or Interview drill to score"}
             </p>
           </CardContent>
         </Card>
@@ -247,12 +278,12 @@ export function OverviewContent({
           </CardHeader>
           <CardContent>
             <div className="text-2xl font-bold text-navy-900 font-mono">
-              {completedCount}
+              {completedTotal}
             </div>
             <p className="mt-1 text-xs text-slate-500">
-              {completedCount > 0
-                ? "Saved in your Supabase profile"
-                : "AI Communication Coach is live now"}
+              {completedTotal > 0
+                ? `${completedComm.length} coach • ${completedInterviews.length} interview`
+                : "Communication & Interview modules live"}
             </p>
           </CardContent>
         </Card>
@@ -283,10 +314,10 @@ export function OverviewContent({
           </CardHeader>
           <CardContent>
             <div className="text-2xl font-bold text-navy-900 font-mono">
-              Phase 2
+              Phase 3
             </div>
             <p className="mt-1 text-xs text-slate-500">
-              Auth + AI Communication Coach live
+              Communication Coach + Mock Interview live
             </p>
           </CardContent>
         </Card>
@@ -307,9 +338,7 @@ export function OverviewContent({
                 </CardDescription>
               </div>
               <Badge variant="outline" className="font-mono text-[11px]">
-                {completedCount > 0
-                  ? `${communicationAvg}% Comm Avg`
-                  : "0% Recorded"}
+                {overallAvg !== null ? `${overallAvg}% Avg` : "0% Recorded"}
               </Badge>
             </div>
           </CardHeader>
@@ -384,10 +413,10 @@ export function OverviewContent({
                   <CardTitle className="text-lg">Recent Activity</CardTitle>
                 </div>
                 <Link
-                  href="/dashboard/communication-coach"
+                  href="/dashboard/mock-interview"
                   className="text-xs font-semibold text-electric-500 hover:underline"
                 >
-                  Open Coach
+                  Start Interview
                 </Link>
               </div>
             </CardHeader>
@@ -396,23 +425,38 @@ export function OverviewContent({
                 <div className="space-y-2.5">
                   {recentSessions.slice(0, 4).map((session) => (
                     <Link
-                      key={session.id}
-                      href="/dashboard/communication-coach"
+                      key={`${session.kind}-${session.id}`}
+                      href={
+                        session.kind === "interview"
+                          ? "/dashboard/mock-interview"
+                          : "/dashboard/communication-coach"
+                      }
                       className="flex items-center justify-between gap-3 rounded-xl border border-slate-200 bg-slate-50/60 p-3 transition-colors hover:border-blue-200 hover:bg-electric-50/40"
                     >
                       <div className="flex items-center gap-2.5 min-w-0">
-                        <Mic className="h-4 w-4 text-electric-500 shrink-0" />
+                        {session.kind === "interview" ? (
+                          <Video className="h-4 w-4 text-electric-500 shrink-0" />
+                        ) : (
+                          <Mic className="h-4 w-4 text-electric-500 shrink-0" />
+                        )}
                         <div className="min-w-0">
                           <p className="text-xs font-semibold text-navy-900 truncate">
-                            {session.prompt_title}
+                            {session.title}
                           </p>
                           <p className="text-[11px] text-slate-500">
                             {new Date(session.created_at).toLocaleDateString()}
                           </p>
                         </div>
                       </div>
-                      <Badge variant="electric" className="font-mono shrink-0">
-                        {session.overall_score}/100
+                      <Badge
+                        variant={
+                          session.status === "completed" ? "electric" : "secondary"
+                        }
+                        className="font-mono shrink-0"
+                      >
+                        {session.score !== null
+                          ? `${session.score}/100`
+                          : "In Progress"}
                       </Badge>
                     </Link>
                   ))}
@@ -424,15 +468,20 @@ export function OverviewContent({
                     No practice sessions recorded yet
                   </p>
                   <p className="mt-1 max-w-xs text-xs text-slate-500 leading-relaxed">
-                    Start your first AI Communication Coach drill to benchmark
-                    clarity, structure, and technical precision.
+                    Launch an AI Communication Coach drill or Mock Interview to
+                    record your first readiness scores.
                   </p>
-                  <Button variant="electric" size="sm" className="mt-4" asChild>
-                    <Link href="/dashboard/communication-coach">
-                      Start Communication Drill
-                      <ArrowRight className="h-3.5 w-3.5" />
-                    </Link>
-                  </Button>
+                  <div className="mt-4 flex flex-wrap justify-center gap-2">
+                    <Button variant="electric" size="sm" asChild>
+                      <Link href="/dashboard/communication-coach">
+                        Communication Coach
+                        <ArrowRight className="h-3.5 w-3.5" />
+                      </Link>
+                    </Button>
+                    <Button variant="outline" size="sm" asChild>
+                      <Link href="/dashboard/mock-interview">Mock Interview</Link>
+                    </Button>
+                  </div>
                 </div>
               )}
             </CardContent>
@@ -448,8 +497,7 @@ export function OverviewContent({
               Platform Modules
             </h3>
             <p className="text-sm text-slate-600">
-              Launch active Phase 2 modules or inspect upcoming Phase 3–9
-              roadmaps.
+              Launch active modules or inspect upcoming Phase 4–9 roadmaps.
             </p>
           </div>
           <Button variant="outline" size="sm" asChild>
@@ -485,7 +533,7 @@ export function OverviewContent({
               </div>
 
               <div className="mt-4 pt-3 border-t border-slate-100 flex items-center justify-between text-xs font-semibold text-navy-900 group-hover:text-electric-500">
-                <span>{mod.status === "live" ? "Launch coach" : "Open module"}</span>
+                <span>{mod.status === "live" ? "Launch module" : "Open module"}</span>
                 <ArrowRight className="h-3.5 w-3.5 transition-transform group-hover:translate-x-0.5" />
               </div>
             </Link>

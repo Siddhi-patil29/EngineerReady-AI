@@ -159,3 +159,69 @@ create policy "Students can delete their own communication sessions"
   for delete
   to authenticated
   using ((select auth.uid()) = user_id);
+
+
+-- Phase 3: AI Mock Interview sessions
+create table if not exists public.mock_interviews (
+  id uuid primary key default gen_random_uuid(),
+  user_id uuid not null references auth.users (id) on delete cascade,
+  engineering_branch text not null,
+  interview_type text not null check (
+    interview_type in ('technical', 'hr_behavioral', 'core_fundamentals', 'mixed')
+  ),
+  difficulty text not null check (
+    difficulty in ('internship', 'entry_level', 'advanced')
+  ),
+  target_role text not null check (char_length(trim(target_role)) between 1 and 120),
+  status text not null default 'in_progress' check (
+    status in ('in_progress', 'completed')
+  ),
+  total_questions integer not null default 5 check (total_questions between 3 and 8),
+  current_question_index integer not null default 0 check (current_question_index >= 0),
+  transcript jsonb not null default '[]'::jsonb,
+  technical_score integer check (technical_score is null or technical_score between 0 and 100),
+  problem_solving_score integer check (problem_solving_score is null or problem_solving_score between 0 and 100),
+  communication_score integer check (communication_score is null or communication_score between 0 and 100),
+  overall_score integer check (overall_score is null or overall_score between 0 and 100),
+  hire_readiness text,
+  strengths text[] not null default '{}',
+  gaps text[] not null default '{}',
+  final_summary text,
+  model_used text not null,
+  created_at timestamptz not null default now(),
+  completed_at timestamptz
+);
+
+create index if not exists idx_mock_interviews_user_created
+  on public.mock_interviews (user_id, created_at desc);
+
+alter table public.mock_interviews enable row level security;
+
+drop policy if exists "Students can view their own mock interviews" on public.mock_interviews;
+create policy "Students can view their own mock interviews"
+  on public.mock_interviews
+  for select
+  to authenticated
+  using ((select auth.uid()) = user_id);
+
+drop policy if exists "Students can insert their own mock interviews" on public.mock_interviews;
+create policy "Students can insert their own mock interviews"
+  on public.mock_interviews
+  for insert
+  to authenticated
+  with check ((select auth.uid()) = user_id);
+
+drop policy if exists "Students can update their own mock interviews" on public.mock_interviews;
+create policy "Students can update their own mock interviews"
+  on public.mock_interviews
+  for update
+  to authenticated
+  using ((select auth.uid()) = user_id)
+  with check ((select auth.uid()) = user_id);
+
+drop policy if exists "Students can delete their own mock interviews" on public.mock_interviews;
+create policy "Students can delete their own mock interviews"
+  on public.mock_interviews
+  for delete
+  to authenticated
+  using ((select auth.uid()) = user_id);

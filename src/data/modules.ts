@@ -52,8 +52,8 @@ export const PLATFORM_MODULES: PlatformModule[] = [
       "Adaptive follow-up probing on answers",
       "Rubric-based feedback & improvement notes",
     ],
-    phaseLabel: "Phase 3",
-    status: "planned",
+    phaseLabel: "Phase 3 • Live",
+    status: "live",
     iconName: "Video",
   },
   {

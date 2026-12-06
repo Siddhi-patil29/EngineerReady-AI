@@ -2,15 +2,16 @@
 
 An AI-powered career development and placement readiness platform built for engineering students across every major branch (CSE/IT, AI & Data Science, ECE, Electrical, Mechanical, Civil, and Chemical).
 
-## Features (Phase 1 & Phase 2 Active)
+## Features (Phases 1–3 Active)
 
 ### Active Modules & Foundation
 - **Premium SaaS Landing Page (`/`)**: Navigation bar, Hero section with interactive branch preview, 8-module Platform Architecture section, How It Works workflow, Multi-discipline Engineering Branches explorer, CTA section, and Footer.
 - **Full Supabase Authentication & Profile Persistence (`/login`, `/signup`, `/forgot-password`, `/reset-password`, `/auth/callback`)**: Email/password login, branch-aware signup, password recovery flow, and editable student profile persisted to `public.student_profiles`.
 - **Student Dashboard UI (`/dashboard`, `/dashboard/settings`)**: Responsive desktop sidebar and mobile drawer navigation, active engineering branch switcher, Competency Blueprint chart synced to live session data, and server-side integration status checks.
-- **Module 1 — AI Communication Coach (`/dashboard/communication-coach`)**: Branch-specific technical & STAR prompts, optional browser voice dictation, server-side Gemini API (`gemini-3.5-flash-lite`) structured rubric scoring (Clarity, Structure, Technical Precision), executive rewrite, and session history persisted to `public.communication_sessions` with RLS.
+- **Module 1 — AI Communication Coach (`/dashboard/communication-coach`)**: Branch-specific technical & STAR prompts, voice dictation via Gemini audio transcription, server-side Gemini API (`gemini-3.5-flash-lite`) structured rubric scoring (Clarity, Structure, Technical Precision), executive rewrite, and session history persisted to `public.communication_sessions` with RLS.
+- **Module 2 — AI Mock Interview (`/dashboard/mock-interview`)**: Multi-turn adaptive technical, core-fundamentals, HR/behavioral, and mixed interviews tailored to engineering branch, difficulty level, and target role, with voice dictation, turn-by-turn feedback, final hire-readiness scorecard, and persistence in `public.mock_interviews` with RLS.
 
-### Planned Platform Modules (Phases 3–9)
+### Planned Platform Modules (Phases 4–9)
 2. **AI Mock Interview** — Branch-specific technical and behavioral interviews
 3. **AI Resume and CV Builder** — ATS-focused engineering resume authoring & review
 4. **Engineering Mock Tests** — Timed aptitude and core branch subject assessments

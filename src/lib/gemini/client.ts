@@ -67,13 +67,13 @@ export interface CommunicationEvaluationResult {
   modelUsed: string;
 }
 
-function clampScore(value: unknown): number {
+export function clampScore(value: unknown): number {
   const num = typeof value === "number" ? value : Number(value);
   if (!Number.isFinite(num)) return 0;
   return Math.max(0, Math.min(100, Math.round(num)));
 }
 
-function normalizeList(items: unknown, fallback: string): string[] {
+export function normalizeList(items: unknown, fallback: string): string[] {
   if (!Array.isArray(items)) return [fallback];
   const cleaned = items
     .map((item) => (typeof item === "string" ? item.trim() : ""))

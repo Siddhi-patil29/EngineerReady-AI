@@ -122,11 +122,11 @@ export function SidebarNav({ onNavigate }: SidebarNavProps) {
         <div className="rounded-xl border border-white/10 bg-navy-800/80 p-3.5">
           <div className="flex items-center gap-2 text-xs font-semibold text-white">
             <Sparkles className="h-3.5 w-3.5 text-electric-400" />
-            Phase 2 Active
+            Phase 3 Active
           </div>
           <p className="mt-1 text-[11px] leading-relaxed text-slate-400">
-            Auth, profile persistence &amp; AI Communication Coach are live.
-            Modules 2–8 roll out in Phases 3–9.
+            Communication Coach &amp; AI Mock Interview are live. Modules 3–8
+            roll out in Phases 4–9.
           </p>
           <Link
             href="/"
