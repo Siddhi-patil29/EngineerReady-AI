@@ -6,6 +6,7 @@ import {
   Activity,
   ArrowRight,
   Award,
+  BarChart3,
   BookOpen,
   Briefcase,
   Calendar,
@@ -40,7 +41,15 @@ import {
 
 export interface DashboardActivityItem {
   id: string;
-  kind: "communication" | "interview" | "resume" | "test" | "roadmap" | "placement";
+  kind:
+    | "communication"
+    | "interview"
+    | "resume"
+    | "test"
+    | "roadmap"
+    | "placement"
+    | "analytics"
+    | "mentor";
   title: string;
   score: number | null;
   status: "completed" | "in_progress";
@@ -326,7 +335,7 @@ export function OverviewContent({
             <p className="mt-1 text-xs text-slate-500">
               {completedTotal > 0
                 ? `${completedComm.length} coach • ${completedInterviews.length} int • ${scoredResumes.length} CV • ${completedTests.length} test`
-                : "Coach, Interview, Resume & Tests live"}
+                : "All 8 career & readiness modules live"}
             </p>
           </CardContent>
         </Card>
@@ -488,7 +497,11 @@ export function OverviewContent({
                                 ? "/dashboard/career-roadmap"
                                 : session.kind === "placement"
                                   ? "/dashboard/placement-prep"
-                                  : "/dashboard/communication-coach"
+                                  : session.kind === "analytics"
+                                    ? "/dashboard/analytics"
+                                    : session.kind === "mentor"
+                                      ? "/dashboard/career-mentor"
+                                      : "/dashboard/communication-coach"
                       }
                       className="flex items-center justify-between gap-3 rounded-xl border border-slate-200 bg-slate-50/60 p-3 transition-colors hover:border-blue-200 hover:bg-electric-50/40"
                     >
@@ -503,6 +516,10 @@ export function OverviewContent({
                           <MapIcon className="h-4 w-4 text-electric-500 shrink-0" />
                         ) : session.kind === "placement" ? (
                           <Briefcase className="h-4 w-4 text-electric-500 shrink-0" />
+                        ) : session.kind === "analytics" ? (
+                          <BarChart3 className="h-4 w-4 text-electric-500 shrink-0" />
+                        ) : session.kind === "mentor" ? (
+                          <Compass className="h-4 w-4 text-electric-500 shrink-0" />
                         ) : (
                           <Mic className="h-4 w-4 text-electric-500 shrink-0" />
                         )}

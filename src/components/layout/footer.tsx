@@ -103,7 +103,7 @@ export function Footer() {
             Tailwind CSS, shadcn/ui, and Supabase.
           </p>
           <p className="font-mono text-[11px] text-slate-400">
-            All 7+ Engineering Disciplines • Vercel-Ready Architecture
+            10+ Engineering Disciplines • Custom Branch Support
           </p>
         </div>
       </div>

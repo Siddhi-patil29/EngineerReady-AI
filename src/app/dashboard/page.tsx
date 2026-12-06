@@ -19,7 +19,17 @@ export default async function DashboardPage() {
   if (user.isAuthenticated && user.userId) {
     const supabase = await createClient();
     if (supabase) {
-      const [commRes, intRes, resumeRes, testRes, roadmapRes, appsRes, playbooksRes] = await Promise.all([
+      const [
+        commRes,
+        intRes,
+        resumeRes,
+        testRes,
+        roadmapRes,
+        appsRes,
+        playbooksRes,
+        analyticsRes,
+        mentorRes,
+      ] = await Promise.all([
         supabase
           .from("communication_sessions")
           .select("id, prompt_title, overall_score, created_at")
@@ -59,6 +69,18 @@ export default async function DashboardPage() {
         supabase
           .from("placement_playbooks")
           .select("id, company_or_track, completion_percentage, updated_at")
+          .eq("user_id", user.userId)
+          .order("updated_at", { ascending: false })
+          .limit(10),
+        supabase
+          .from("analytics_snapshots")
+          .select("id, target_role, readiness_index, created_at")
+          .eq("user_id", user.userId)
+          .order("created_at", { ascending: false })
+          .limit(10),
+        supabase
+          .from("career_mentor_threads")
+          .select("id, title, updated_at")
           .eq("user_id", user.userId)
           .order("updated_at", { ascending: false })
           .limit(10),
@@ -167,6 +189,35 @@ export default async function DashboardPage() {
             title: `Application: ${row.company_name} (${row.role_title})`,
             score: null,
             status: row.stage === "offer" ? "completed" : "in_progress",
+            created_at: row.updated_at,
+          });
+        }
+      }
+
+      if (Array.isArray(analyticsRes.data)) {
+        for (const row of analyticsRes.data) {
+          recentSessions.push({
+            id: row.id,
+            kind: "analytics",
+            title: `Readiness Diagnostic: ${row.target_role}`,
+            score:
+              typeof row.readiness_index === "number"
+                ? row.readiness_index
+                : null,
+            status: "completed",
+            created_at: row.created_at,
+          });
+        }
+      }
+
+      if (Array.isArray(mentorRes.data)) {
+        for (const row of mentorRes.data) {
+          recentSessions.push({
+            id: row.id,
+            kind: "mentor",
+            title: `Mentor: ${row.title}`,
+            score: null,
+            status: "completed",
             created_at: row.updated_at,
           });
         }
