@@ -541,6 +541,7 @@ export function CommunicationCoachClient({
 
   async function handleEvaluate(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
+    if (isEvaluating) return;
     setErrorMessage(null);
 
     if (!user.isAuthenticated) {

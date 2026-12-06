@@ -30,6 +30,7 @@ export function DataDeletionCard({ isAuthenticated }: DataDeletionCardProps) {
   }
 
   async function handleDelete(scope: "practice_data" | "reset_and_signout") {
+    if (deletingScope !== null) return;
     if (confirmText.trim() !== "DELETE") {
       setErrorMsg('Type "DELETE" in the confirmation box first.');
       return;

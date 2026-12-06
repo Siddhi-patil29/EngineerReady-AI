@@ -35,7 +35,13 @@ interface AuthFormProps {
   initialVerified?: boolean;
 }
 
-const GRADUATION_YEARS = ["2025", "2026", "2027", "2028", "2029", "2030"];
+const GRADUATION_YEARS = ["2025", "2026", "2027", "2028", "2029", "2030", "2031"];
+
+function getDefaultGraduationYear(): string {
+  const target = new Date().getFullYear() + 1;
+  const clamped = Math.max(2025, Math.min(2031, target));
+  return String(clamped);
+}
 
 function formatInitialError(err?: string): string | null {
   if (!err) return null;
@@ -63,7 +69,7 @@ export function AuthForm({
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [branch, setBranch] = useState(initialBranch);
-  const [graduationYear, setGraduationYear] = useState("2027");
+  const [graduationYear, setGraduationYear] = useState(getDefaultGraduationYear);
   const [showPassword, setShowPassword] = useState(false);
 
   const [isLoading, setIsLoading] = useState(false);
@@ -115,6 +121,7 @@ export function AuthForm({
 
   async function handleSubmit(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
+    if (isLoading) return;
     setErrorMessage(null);
     setSuccessMessage(null);
 

@@ -5,7 +5,7 @@ import { isGeminiConfigured, transcribeAudioWithGemini } from "@/lib/gemini/clie
 
 const MAX_AUDIO_BYTES = 10 * 1024 * 1024; // 10 MB
 
-function normalizeAudioMimeType(rawType: string): string {
+function normalizeAudioMimeType(rawType: string, fileName = ""): string {
   const base = rawType.split(";")[0]?.trim().toLowerCase() ?? "";
   if (
     base === "audio/webm" ||
@@ -17,9 +17,21 @@ function normalizeAudioMimeType(rawType: string): string {
   ) {
     return base;
   }
+  if (base === "audio/mp3") return "audio/mpeg";
+  if (base === "audio/x-m4a" || base === "audio/m4a") return "audio/mp4";
+  if (base === "audio/wav" || base === "audio/x-wav" || base === "audio/wave") {
+    return "audio/wav";
+  }
   if (base === "video/webm") {
     return "audio/webm";
   }
+
+  const lowerName = fileName.toLowerCase();
+  if (lowerName.endsWith(".mp3")) return "audio/mpeg";
+  if (lowerName.endsWith(".m4a") || lowerName.endsWith(".mp4")) return "audio/mp4";
+  if (lowerName.endsWith(".wav")) return "audio/wav";
+  if (lowerName.endsWith(".ogg")) return "audio/ogg";
+  if (lowerName.endsWith(".aac")) return "audio/aac";
   return "audio/webm";
 }
 
@@ -92,7 +104,8 @@ export async function POST(request: Request) {
   try {
     const arrayBuffer = await file.arrayBuffer();
     const base64Audio = Buffer.from(arrayBuffer).toString("base64");
-    const mimeType = normalizeAudioMimeType(file.type || "audio/webm");
+    const uploadedName = "name" in file && typeof file.name === "string" ? file.name : "";
+    const mimeType = normalizeAudioMimeType(file.type || "", uploadedName);
 
     const transcript = await transcribeAudioWithGemini({
       base64Audio,

@@ -19,7 +19,25 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 
-const GRADUATION_YEARS = ["2025", "2026", "2027", "2028", "2029", "2030"];
+const BASE_GRADUATION_YEARS = [
+  "2024",
+  "2025",
+  "2026",
+  "2027",
+  "2028",
+  "2029",
+  "2030",
+  "2031",
+  "2032",
+];
+
+function buildGraduationYearOptions(userGradYear: number | null): string[] {
+  const set = new Set(BASE_GRADUATION_YEARS);
+  if (userGradYear && userGradYear >= 2020 && userGradYear <= 2040) {
+    set.add(String(userGradYear));
+  }
+  return Array.from(set).sort();
+}
 
 interface ProfileFormProps {
   user: DashboardUserSummary;
@@ -88,8 +106,11 @@ export function ProfileForm({ user }: ProfileFormProps) {
     );
   }
 
+  const graduationYearOptions = buildGraduationYearOptions(user.graduationYear);
+
   async function handleSubmit(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
+    if (saving) return;
     setFeedback(null);
     setSaving(true);
 
@@ -169,7 +190,7 @@ export function ProfileForm({ user }: ProfileFormProps) {
               <SelectValue />
             </SelectTrigger>
             <SelectContent>
-              {GRADUATION_YEARS.map((y) => (
+              {graduationYearOptions.map((y) => (
                 <SelectItem key={y} value={y}>
                   Class of {y}
                 </SelectItem>
@@ -203,7 +224,7 @@ export function ProfileForm({ user }: ProfileFormProps) {
               <SelectValue />
             </SelectTrigger>
             <SelectContent>
-              {[1, 2, 3, 4, 5, 6, 7, 8].map((s) => (
+              {[1, 2, 3, 4, 5, 6, 7, 8, 9, 10].map((s) => (
                 <SelectItem key={s} value={String(s)}>
                   Semester {s}
                 </SelectItem>
