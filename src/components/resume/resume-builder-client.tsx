@@ -5,15 +5,22 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import {
   AlertCircle,
+  Award,
   Camera,
+  Check,
   CheckCircle2,
+  Copy,
   FileText,
+  FileUp,
+  Globe,
   Info,
   Loader2,
   Palette,
   Plus,
   Printer,
+  RefreshCw,
   Save,
+  ShieldCheck,
   Sparkles,
   Trash2,
   Wand2,
@@ -23,6 +30,7 @@ import { ENGINEERING_BRANCHES } from "@/data/branches";
 import type {
   ResumeAccentColor,
   ResumeAtsFeedback,
+  ResumeBulletRewrite,
   ResumeContactInfo,
   ResumeEducationItem,
   ResumeExperienceItem,
@@ -102,6 +110,7 @@ function createStarterState(user: DashboardUserSummary) {
       location: "",
       linkedin: "",
       githubOrPortfolio: "",
+      portfolioUrl: "",
       photoDataUrl: "",
       showPhoto: false,
       templateId: "classic-ats" as ResumeTemplateId,
@@ -133,9 +142,10 @@ function createStarterState(user: DashboardUserSummary) {
         title: "",
         techOrTools: "",
         duration: "",
+        link: "",
         bullets: [""],
       },
-    ],
+    ] as ResumeProjectItem[],
     experience: [] as ResumeExperienceItem[],
     achievementsText: "",
     atsScore: null as number | null,
@@ -164,6 +174,7 @@ export function ResumeBuilderClient({
         location: rec.contact_info?.location ?? "",
         linkedin: rec.contact_info?.linkedin ?? "",
         githubOrPortfolio: rec.contact_info?.githubOrPortfolio ?? "",
+        portfolioUrl: rec.contact_info?.portfolioUrl ?? "",
         photoDataUrl: rec.contact_info?.photoDataUrl ?? "",
         showPhoto: Boolean(rec.contact_info?.showPhoto),
         templateId: rec.contact_info?.templateId ?? "classic-ats",
@@ -220,6 +231,14 @@ export function ResumeBuilderClient({
   const [isAnalyzing, setIsAnalyzing] = useState(false);
   const [isDeleting, setIsDeleting] = useState(false);
   const [suggestingKey, setSuggestingKey] = useState<string | null>(null);
+  const [appliedRewrites, setAppliedRewrites] = useState<Record<number, boolean>>({});
+  const [copiedFeatured, setCopiedFeatured] = useState(false);
+  const [showOldImport, setShowOldImport] = useState(false);
+  const [oldResumeText, setOldResumeText] = useState("");
+  const [oldResumeFileName, setOldResumeFileName] = useState("");
+  const [oldResumeFileBase64, setOldResumeFileBase64] = useState("");
+  const [oldResumeMimeType, setOldResumeMimeType] = useState("");
+  const [isImportingOld, setIsImportingOld] = useState(false);
   const [statusMessage, setStatusMessage] = useState<string | null>(null);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
 
@@ -319,8 +338,9 @@ export function ResumeBuilderClient({
       });
 
       if (action === "analyze") {
+        setAppliedRewrites({});
         setRightTab("audit");
-        setStatusMessage("ATS audit completed and saved.");
+        setStatusMessage("ATS verification completed and saved.");
       } else {
         setStatusMessage("Resume draft saved to Supabase.");
       }
@@ -501,10 +521,205 @@ export function ResumeBuilderClient({
     setStatusMessage(`Inserted "${kw}" into your Skills section.`);
   }
 
+  function handleApplyBulletRewrite(rw: ResumeBulletRewrite, idx: number) {
+    const targetNorm = rw.original.trim().toLowerCase();
+    let replaced = false;
+
+    const nextProjects = projects.map((proj) => ({
+      ...proj,
+      bullets: proj.bullets.map((b) => {
+        if (!replaced && b.trim().toLowerCase() === targetNorm) {
+          replaced = true;
+          return rw.improved;
+        }
+        return b;
+      }),
+    }));
+
+    if (replaced) {
+      setProjects(nextProjects);
+    } else {
+      const nextExp = experience.map((ex) => ({
+        ...ex,
+        bullets: ex.bullets.map((b) => {
+          if (!replaced && b.trim().toLowerCase() === targetNorm) {
+            replaced = true;
+            return rw.improved;
+          }
+          return b;
+        }),
+      }));
+
+      if (replaced) {
+        setExperience(nextExp);
+      } else if (projects.length > 0) {
+        // Fallback: append improved bullet to first project
+        setProjects((prev) =>
+          prev.map((p, pi) =>
+            pi === 0
+              ? {
+                  ...p,
+                  bullets: [...p.bullets.filter((b) => b.trim()), rw.improved],
+                }
+              : p
+          )
+        );
+      }
+    }
+
+    setAppliedRewrites((prev) => ({ ...prev, [idx]: true }));
+    setStatusMessage("Applied bullet rewrite—preview updated. Click Save Draft or Re-Verify ATS.");
+  }
+
+  function handleCopyText(text: string) {
+    if (typeof navigator !== "undefined" && navigator.clipboard) {
+      void navigator.clipboard.writeText(text);
+      setCopiedFeatured(true);
+      setTimeout(() => setCopiedFeatured(false), 1800);
+    }
+  }
+
+  function handleOldResumeFileChange(e: React.ChangeEvent<HTMLInputElement>) {
+    const file = e.target.files?.[0];
+    e.target.value = "";
+    if (!file) return;
+
+    if (file.size > 3_500_000) {
+      setErrorMessage("Please choose a PDF, DOCX, or TXT file under 3.5 MB.");
+      return;
+    }
+
+    const lower = file.name.toLowerCase();
+    const isPdf = file.type === "application/pdf" || lower.endsWith(".pdf");
+    const isDocx =
+      file.type ===
+        "application/vnd.openxmlformats-officedocument.wordprocessingml.document" ||
+      lower.endsWith(".docx");
+    const isTxt =
+      file.type.startsWith("text/") ||
+      lower.endsWith(".txt") ||
+      lower.endsWith(".md");
+
+    if (!isPdf && !isDocx && !isTxt) {
+      setErrorMessage("Supported formats: PDF (.pdf), Word (.docx), or Text (.txt/.md).");
+      return;
+    }
+
+    setErrorMessage(null);
+    setOldResumeFileName(file.name);
+    setOldResumeMimeType(file.type);
+
+    const reader = new FileReader();
+    reader.onload = () => {
+      if (isTxt) {
+        setOldResumeText(String(reader.result || ""));
+        setOldResumeFileBase64("");
+      } else {
+        const resultStr = String(reader.result || "");
+        const commaIdx = resultStr.indexOf(",");
+        setOldResumeFileBase64(commaIdx >= 0 ? resultStr.slice(commaIdx + 1) : resultStr);
+      }
+    };
+    if (isTxt) {
+      reader.readAsText(file);
+    } else {
+      reader.readAsDataURL(file);
+    }
+  }
+
+  async function handleImportOldResume() {
+    setErrorMessage(null);
+    setStatusMessage(null);
+
+    if (!user.isAuthenticated) {
+      setErrorMessage("Please sign in to audit and import an old resume.");
+      return;
+    }
+    if (!geminiConfigured) {
+      setErrorMessage("GEMINI_API_KEY is required on the server to audit old resumes.");
+      return;
+    }
+    if (!oldResumeFileBase64 && oldResumeText.trim().length < 40) {
+      setErrorMessage(
+        "Upload a PDF/DOCX/TXT resume or paste at least 40 characters of your old resume."
+      );
+      return;
+    }
+
+    setIsImportingOld(true);
+    try {
+      const res = await fetch("/api/resume-builder", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          action: "import_old",
+          engineeringBranch: branchId,
+          targetRole,
+          jobDescription,
+          fileName: oldResumeFileName,
+          mimeType: oldResumeMimeType,
+          fileBase64: oldResumeFileBase64 || undefined,
+          rawText: oldResumeText.trim() || undefined,
+          createDraft: true,
+        }),
+      });
+
+      const payload = (await res.json()) as {
+        resume?: ResumeRecord;
+        atsScore?: number;
+        error?: string;
+      };
+
+      if (!res.ok || !payload.resume) {
+        setErrorMessage(payload.error ?? "Failed to import and audit old resume.");
+        return;
+      }
+
+      const importedResume = payload.resume;
+      setResumes((prev) => [importedResume, ...prev]);
+      applyState(loadRecordIntoForm(importedResume));
+      setAppliedRewrites({});
+      setRightTab("audit");
+      setShowOldImport(false);
+      setOldResumeText("");
+      setOldResumeFileBase64("");
+      setOldResumeFileName("");
+      setStatusMessage(
+        `Old resume checked (ATS Score: ${payload.atsScore ?? importedResume.ats_score ?? 0}/100) and imported into the Studio! Switch templates, add a photo, or apply AI upgrades.`
+      );
+      router.refresh();
+    } catch {
+      setErrorMessage("Network error while auditing and importing old resume.");
+    } finally {
+      setIsImportingOld(false);
+    }
+  }
+
   const achievementsList = achievementsText
     .split(/\r?\n/)
     .map((line) => line.trim())
     .filter(Boolean);
+
+  // Live Client-Side ATS Verification Checks
+  const activeTemplateObj =
+    RESUME_TEMPLATES.find((t) => t.id === (contactInfo.templateId ?? "classic-ats")) ??
+    RESUME_TEMPLATES[0];
+  const isLayoutAtsSafe = activeTemplateObj.atsSafe && !contactInfo.showPhoto;
+  const allBullets = [
+    ...projects.flatMap((p) => p.bullets),
+    ...experience.flatMap((e) => e.bullets),
+  ]
+    .map((b) => b.trim())
+    .filter(Boolean);
+  const quantifiedBulletsCount = allBullets.filter((b) => /\d/.test(b)).length;
+  const contactComplete =
+    Boolean(contactInfo.email.trim()) &&
+    Boolean(contactInfo.phone.trim()) &&
+    Boolean(contactInfo.linkedin.trim() || contactInfo.githubOrPortfolio.trim());
+  const sectionsComplete =
+    summary.trim().length >= 30 &&
+    skills.some((s) => s.items.trim().length > 0) &&
+    projects.some((p) => p.title.trim().length > 0);
 
   return (
     <div className="space-y-6">
@@ -548,6 +763,15 @@ export function ResumeBuilderClient({
               </SelectContent>
             </Select>
           )}
+          <Button
+            type="button"
+            variant={showOldImport ? "electric" : "outline"}
+            size="sm"
+            onClick={() => setShowOldImport((prev) => !prev)}
+          >
+            <FileUp className="h-3.5 w-3.5" />
+            Import &amp; Check Old Resume
+          </Button>
           <Button type="button" variant="outline" size="sm" onClick={handleCreateNew}>
             <Plus className="h-3.5 w-3.5" />
             New Version
@@ -592,6 +816,110 @@ export function ResumeBuilderClient({
             </Button>
           </div>
         </div>
+      )}
+
+      {/* Old Resume ATS Check & Import Drawer */}
+      {showOldImport && (
+        <Card className="border-electric-500/40 bg-electric-50/40">
+          <CardHeader className="pb-3">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div>
+                <CardTitle className="flex items-center gap-2 text-base">
+                  <FileUp className="h-4 w-4 text-electric-500" />
+                  Upload or Paste Old Resume — Check ATS Score &amp; Rebuild
+                </CardTitle>
+                <CardDescription>
+                  Upload your existing PDF, Word (.docx), or text CV to grade its
+                  current ATS score AND automatically convert it into an
+                  editable Resume Studio draft.
+                </CardDescription>
+              </div>
+              <Button
+                type="button"
+                variant="ghost"
+                size="icon"
+                onClick={() => setShowOldImport(false)}
+                aria-label="Close old resume importer"
+              >
+                <X className="h-4 w-4" />
+              </Button>
+            </div>
+          </CardHeader>
+          <CardContent className="space-y-4">
+            <div className="flex flex-wrap items-center gap-3">
+              <label className="inline-flex cursor-pointer items-center gap-2 rounded-lg border border-slate-300 bg-white px-3.5 py-2 text-xs font-semibold text-navy-900 shadow-2xs hover:bg-slate-50">
+                <FileUp className="h-3.5 w-3.5 text-electric-500" />
+                {oldResumeFileName
+                  ? `Selected: ${oldResumeFileName}`
+                  : "Upload Old Resume (.pdf, .docx, .txt)"}
+                <input
+                  type="file"
+                  accept=".pdf,.docx,.txt,.md,application/pdf,application/vnd.openxmlformats-officedocument.wordprocessingml.document,text/plain"
+                  className="hidden"
+                  onChange={handleOldResumeFileChange}
+                />
+              </label>
+
+              {oldResumeFileName && (
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="sm"
+                  onClick={() => {
+                    setOldResumeFileName("");
+                    setOldResumeFileBase64("");
+                    setOldResumeMimeType("");
+                  }}
+                  className="text-xs text-rose-600"
+                >
+                  Clear file
+                </Button>
+              )}
+            </div>
+
+            <div className="space-y-1.5">
+              <Label htmlFor="old-resume-text" className="text-xs">
+                Or Paste Old Resume Text Directly
+              </Label>
+              <textarea
+                id="old-resume-text"
+                rows={4}
+                value={oldResumeText}
+                onChange={(e) => setOldResumeText(e.target.value)}
+                placeholder="Paste your existing resume content here if you don't have a file handy..."
+                className="w-full rounded-lg border border-slate-200 bg-white p-3 text-xs text-navy-900 placeholder:text-slate-400 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-electric-500/25"
+              />
+            </div>
+
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <p className="text-[11px] text-slate-600">
+                Uses active Branch (<strong>{branchId.toUpperCase()}</strong>) and
+                Target Role (<strong>{targetRole}</strong>) for ATS scoring.
+              </p>
+              <Button
+                type="button"
+                variant="electric"
+                size="sm"
+                disabled={
+                  isImportingOld || !user.isAuthenticated || !geminiConfigured
+                }
+                onClick={() => void handleImportOldResume()}
+              >
+                {isImportingOld ? (
+                  <>
+                    <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                    Checking ATS &amp; Importing...
+                  </>
+                ) : (
+                  <>
+                    <Sparkles className="h-3.5 w-3.5" />
+                    Check Old ATS Score &amp; Build New CV
+                  </>
+                )}
+              </Button>
+            </div>
+          </CardContent>
+        </Card>
       )}
 
       {/* Two-Column Studio */}
@@ -804,10 +1132,21 @@ export function ResumeBuilderClient({
                                 : "border-slate-200 bg-white hover:border-slate-300"
                             }`}
                           >
-                            <p className="text-xs font-bold text-navy-900">
-                              {tpl.name}
-                            </p>
-                            <p className="mt-0.5 text-[11px] text-slate-500">
+                            <div className="flex items-center justify-between gap-1.5">
+                              <p className="text-xs font-bold text-navy-900 truncate">
+                                {tpl.name}
+                              </p>
+                              <span
+                                className={`shrink-0 rounded px-1.5 py-0.5 text-[10px] font-semibold ${
+                                  tpl.atsSafe
+                                    ? "bg-emerald-50 text-emerald-700 border border-emerald-200"
+                                    : "bg-slate-100 text-slate-600 border border-slate-200"
+                                }`}
+                              >
+                                {tpl.atsSafe ? "ATS-Safe" : "Visual"}
+                              </span>
+                            </div>
+                            <p className="mt-1 text-[11px] text-slate-500">
                               {tpl.subtitle}
                             </p>
                           </button>
@@ -945,6 +1284,17 @@ export function ResumeBuilderClient({
                       />
                     </div>
                     <div className="space-y-1.5">
+                      <Label htmlFor="res-location">Location</Label>
+                      <Input
+                        id="res-location"
+                        placeholder="Bengaluru / Pune, India"
+                        value={contactInfo.location}
+                        onChange={(e) =>
+                          setContactInfo({ ...contactInfo, location: e.target.value })
+                        }
+                      />
+                    </div>
+                    <div className="space-y-1.5">
                       <Label htmlFor="res-linkedin">LinkedIn URL / Handle</Label>
                       <Input
                         id="res-linkedin"
@@ -956,7 +1306,7 @@ export function ResumeBuilderClient({
                       />
                     </div>
                     <div className="space-y-1.5">
-                      <Label htmlFor="res-github">GitHub / Portfolio</Label>
+                      <Label htmlFor="res-github">GitHub URL / Handle</Label>
                       <Input
                         id="res-github"
                         placeholder="github.com/username"
@@ -965,6 +1315,23 @@ export function ResumeBuilderClient({
                           setContactInfo({
                             ...contactInfo,
                             githubOrPortfolio: e.target.value,
+                          })
+                        }
+                      />
+                    </div>
+                    <div className="space-y-1.5 sm:col-span-2">
+                      <Label htmlFor="res-portfolio" className="flex items-center gap-1.5">
+                        <Globe className="h-3.5 w-3.5 text-electric-500" />
+                        Portfolio Website / Live Showcase Link
+                      </Label>
+                      <Input
+                        id="res-portfolio"
+                        placeholder="https://yourportfolio.dev (or Behance / Kaggle / Personal Site)"
+                        value={contactInfo.portfolioUrl ?? ""}
+                        onChange={(e) =>
+                          setContactInfo({
+                            ...contactInfo,
+                            portfolioUrl: e.target.value,
                           })
                         }
                       />
@@ -1200,7 +1567,7 @@ export function ResumeBuilderClient({
                       onClick={() =>
                         setProjects((prev) => [
                           ...prev,
-                          { title: "", techOrTools: "", duration: "", bullets: [""] },
+                          { title: "", techOrTools: "", duration: "", link: "", bullets: [""] },
                         ])
                       }
                     >
@@ -1243,6 +1610,16 @@ export function ResumeBuilderClient({
                           }}
                         />
                       </div>
+
+                      <Input
+                        placeholder="Project Repo / Live Demo URL (optional, e.g. github.com/user/project)"
+                        value={proj.link ?? ""}
+                        onChange={(e) => {
+                          const next = [...projects];
+                          next[idx] = { ...proj, link: e.target.value };
+                          setProjects(next);
+                        }}
+                      />
 
                       <div className="space-y-1.5">
                         <div className="flex items-center justify-between gap-2">
@@ -1562,32 +1939,253 @@ export function ResumeBuilderClient({
               />
             </TabsContent>
 
-            <TabsContent value="audit">
+            <TabsContent value="audit" className="space-y-4">
+              {/* Real-Time Pre-Flight ATS Verification Checks */}
               <Card>
-                <CardHeader>
-                  <CardTitle className="text-lg">AI ATS Audit Report</CardTitle>
-                  <CardDescription>
-                    Role-calibrated keyword coverage and bullet impact review for{" "}
-                    <strong>{targetRole}</strong>.
-                  </CardDescription>
+                <CardHeader className="pb-3">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <div className="flex items-center gap-2">
+                      <ShieldCheck className="h-4 w-4 text-electric-500" />
+                      <CardTitle className="text-base">
+                        ATS Verification Pre-Flight
+                      </CardTitle>
+                    </div>
+                    {!isLayoutAtsSafe && (
+                      <Button
+                        type="button"
+                        variant="outline"
+                        size="sm"
+                        onClick={() => {
+                          setContactInfo((prev) => ({
+                            ...prev,
+                            templateId: activeTemplateObj.atsSafe
+                              ? prev.templateId
+                              : "classic-ats",
+                            showPhoto: false,
+                          }));
+                          setStatusMessage(
+                            "Switched to ATS-safe single-column layout (photo hidden)."
+                          );
+                        }}
+                        className="h-7 text-xs"
+                      >
+                        Switch to ATS-Safe Mode
+                      </Button>
+                    )}
+                  </div>
+                </CardHeader>
+                <CardContent className="grid gap-2.5 sm:grid-cols-2 text-xs">
+                  <div className="flex items-start gap-2 rounded-lg border border-slate-200/80 bg-slate-50/70 p-2.5">
+                    {isLayoutAtsSafe ? (
+                      <CheckCircle2 className="h-4 w-4 text-emerald-600 shrink-0 mt-0.5" />
+                    ) : (
+                      <AlertCircle className="h-4 w-4 text-amber-600 shrink-0 mt-0.5" />
+                    )}
+                    <div>
+                      <p className="font-semibold text-navy-900">
+                        Parser Structure:{" "}
+                        {isLayoutAtsSafe ? "100% ATS-Safe" : "Visual / Dual-Col"}
+                      </p>
+                      <p className="text-[11px] text-slate-500">
+                        {isLayoutAtsSafe
+                          ? `${activeTemplateObj.name}, no photo`
+                          : "Great for human review; switch to Classic ATS for strict portals"}
+                      </p>
+                    </div>
+                  </div>
+
+                  <div className="flex items-start gap-2 rounded-lg border border-slate-200/80 bg-slate-50/70 p-2.5">
+                    {quantifiedBulletsCount >= 2 ? (
+                      <CheckCircle2 className="h-4 w-4 text-emerald-600 shrink-0 mt-0.5" />
+                    ) : (
+                      <AlertCircle className="h-4 w-4 text-amber-600 shrink-0 mt-0.5" />
+                    )}
+                    <div>
+                      <p className="font-semibold text-navy-900">
+                        Metrics Density: {quantifiedBulletsCount}/
+                        {allBullets.length} bullets
+                      </p>
+                      <p className="text-[11px] text-slate-500">
+                        {quantifiedBulletsCount >= 2
+                          ? "Strong quantified outcomes detected"
+                          : "Add %, latency, or scale numbers to bullets"}
+                      </p>
+                    </div>
+                  </div>
+
+                  <div className="flex items-start gap-2 rounded-lg border border-slate-200/80 bg-slate-50/70 p-2.5">
+                    {contactComplete ? (
+                      <CheckCircle2 className="h-4 w-4 text-emerald-600 shrink-0 mt-0.5" />
+                    ) : (
+                      <AlertCircle className="h-4 w-4 text-amber-600 shrink-0 mt-0.5" />
+                    )}
+                    <div>
+                      <p className="font-semibold text-navy-900">
+                        Contact &amp; Links
+                      </p>
+                      <p className="text-[11px] text-slate-500">
+                        {contactComplete
+                          ? "Email, phone & GitHub/LinkedIn verified"
+                          : "Add email, phone, and LinkedIn/GitHub"}
+                      </p>
+                    </div>
+                  </div>
+
+                  <div className="flex items-start gap-2 rounded-lg border border-slate-200/80 bg-slate-50/70 p-2.5">
+                    {sectionsComplete ? (
+                      <CheckCircle2 className="h-4 w-4 text-emerald-600 shrink-0 mt-0.5" />
+                    ) : (
+                      <AlertCircle className="h-4 w-4 text-amber-600 shrink-0 mt-0.5" />
+                    )}
+                    <div>
+                      <p className="font-semibold text-navy-900">
+                        Core Sections Ready
+                      </p>
+                      <p className="text-[11px] text-slate-500">
+                        {sectionsComplete
+                          ? "Summary, Skills & Projects populated"
+                          : "Complete Summary, Skills & 1+ Project"}
+                      </p>
+                    </div>
+                  </div>
+                </CardContent>
+              </Card>
+
+              <Card>
+                <CardHeader className="flex flex-row items-start justify-between gap-2">
+                  <div>
+                    <CardTitle className="text-lg">
+                      AI ATS Audit &amp; Verification
+                    </CardTitle>
+                    <CardDescription>
+                      Role-calibrated keyword coverage and featured upgrades for{" "}
+                      <strong>{targetRole}</strong>.
+                    </CardDescription>
+                  </div>
+                  {atsFeedback && (
+                    <Button
+                      type="button"
+                      variant="outline"
+                      size="sm"
+                      disabled={isAnalyzing || !user.isAuthenticated || !geminiConfigured}
+                      onClick={() => {
+                        setAppliedRewrites({});
+                        void submitResume("analyze");
+                      }}
+                    >
+                      <RefreshCw
+                        className={`h-3.5 w-3.5 ${isAnalyzing ? "animate-spin" : ""}`}
+                      />
+                      Re-Verify Score
+                    </Button>
+                  )}
                 </CardHeader>
                 <CardContent>
                   {atsFeedback && atsScore !== null ? (
                     <div className="space-y-5">
-                      <div className="rounded-xl border border-blue-200 bg-electric-50/70 p-4 space-y-2">
-                        <div className="flex items-center justify-between">
-                          <span className="text-xs font-semibold uppercase tracking-wider text-blue-800">
-                            ATS Match Score
-                          </span>
+                      <div className="rounded-xl border border-blue-200 bg-electric-50/70 p-4 space-y-3">
+                        <div className="flex flex-wrap items-center justify-between gap-2">
+                          <div className="flex items-center gap-2">
+                            <span className="text-xs font-semibold uppercase tracking-wider text-blue-800">
+                              ATS Verification Score
+                            </span>
+                            {atsFeedback.verdict && (
+                              <Badge
+                                variant={
+                                  atsFeedback.verdict === "Interview Ready"
+                                    ? "success"
+                                    : atsFeedback.verdict === "Strong Foundation"
+                                      ? "electric"
+                                      : "warning"
+                                }
+                              >
+                                {atsFeedback.verdict}
+                              </Badge>
+                            )}
+                          </div>
                           <span className="font-mono text-2xl font-bold text-navy-900">
                             {atsScore} / 100
                           </span>
                         </div>
                         <Progress value={atsScore} />
-                        <p className="text-xs leading-relaxed text-slate-700 pt-1">
+                        <p className="text-xs leading-relaxed text-slate-700">
                           {atsFeedback.summary}
                         </p>
+
+                        {atsFeedback.subScores && (
+                          <div className="grid gap-3 pt-2 border-t border-blue-200/70 sm:grid-cols-2">
+                            {[
+                              {
+                                label: "Keyword Match",
+                                val: atsFeedback.subScores.keywordMatch,
+                              },
+                              {
+                                label: "Impact & Metrics",
+                                val: atsFeedback.subScores.impactQuantification,
+                              },
+                              {
+                                label: "ATS Formatting",
+                                val: atsFeedback.subScores.atsFormatting,
+                              },
+                              {
+                                label: "Role Alignment",
+                                val: atsFeedback.subScores.roleAlignment,
+                              },
+                            ].map((metric) => (
+                              <div key={metric.label} className="space-y-1">
+                                <div className="flex justify-between text-[11px] font-semibold text-navy-900">
+                                  <span>{metric.label}</span>
+                                  <span className="font-mono">{metric.val}%</span>
+                                </div>
+                                <Progress value={metric.val} />
+                              </div>
+                            ))}
+                          </div>
+                        )}
                       </div>
+
+                      {/* Featured AI Suggestion to Make Resume Interview-Ready */}
+                      {atsFeedback.featuredUpgrade && (
+                        <div className="rounded-xl border border-emerald-300/80 bg-emerald-50/60 p-4 space-y-2.5">
+                          <div className="flex flex-wrap items-center justify-between gap-2">
+                            <div className="flex items-center gap-1.5">
+                              <Award className="h-4 w-4 text-emerald-700" />
+                              <span className="text-xs font-bold uppercase tracking-wider text-emerald-900">
+                                Featured AI Upgrade: {atsFeedback.featuredUpgrade.title}
+                              </span>
+                            </div>
+                            <Button
+                              type="button"
+                              variant="outline"
+                              size="sm"
+                              onClick={() =>
+                                handleCopyText(
+                                  atsFeedback.featuredUpgrade!.suggestedText
+                                )
+                              }
+                              className="h-7 bg-white text-xs"
+                            >
+                              {copiedFeatured ? (
+                                <>
+                                  <Check className="h-3 w-3 text-emerald-600" />
+                                  Copied
+                                </>
+                              ) : (
+                                <>
+                                  <Copy className="h-3 w-3" />
+                                  Copy Upgrade
+                                </>
+                              )}
+                            </Button>
+                          </div>
+                          <p className="text-xs text-emerald-900/90 leading-relaxed">
+                            {atsFeedback.featuredUpgrade.rationale}
+                          </p>
+                          <p className="rounded-lg border border-emerald-200 bg-white p-2.5 text-xs font-medium text-navy-900 leading-relaxed">
+                            {atsFeedback.featuredUpgrade.suggestedText}
+                          </p>
+                        </div>
+                      )}
 
                       <div>
                         <p className="text-xs font-semibold uppercase tracking-wider text-navy-900 mb-2">
@@ -1636,7 +2234,7 @@ export function ResumeBuilderClient({
                             onClick={() => {
                               setSummary(atsFeedback.improvedSummary);
                               setStatusMessage(
-                                "Applied AI summary—click Save Draft to persist."
+                                "Applied AI summary—click Save Draft or Re-Verify Score."
                               );
                             }}
                           >
@@ -1651,12 +2249,12 @@ export function ResumeBuilderClient({
                       {atsFeedback.bulletRewrites.length > 0 && (
                         <div className="space-y-2.5">
                           <p className="text-xs font-semibold uppercase tracking-wider text-navy-900">
-                            Impact Bullet Rewrites
+                            Impact Bullet Rewrites (1-Click Apply)
                           </p>
                           {atsFeedback.bulletRewrites.map((rw, idx) => (
                             <div
                               key={idx}
-                              className="rounded-xl border border-slate-200 bg-slate-50/70 p-3 space-y-1.5 text-xs"
+                              className="rounded-xl border border-slate-200 bg-slate-50/70 p-3 space-y-2 text-xs"
                             >
                               <p className="text-slate-500 line-through">
                                 {rw.original}
@@ -1664,6 +2262,30 @@ export function ResumeBuilderClient({
                               <p className="font-medium text-navy-900">
                                 → {rw.improved}
                               </p>
+                              <div className="flex justify-end">
+                                <Button
+                                  type="button"
+                                  size="sm"
+                                  variant={
+                                    appliedRewrites[idx] ? "outline" : "electric"
+                                  }
+                                  disabled={Boolean(appliedRewrites[idx])}
+                                  onClick={() => handleApplyBulletRewrite(rw, idx)}
+                                  className="h-7 text-[11px]"
+                                >
+                                  {appliedRewrites[idx] ? (
+                                    <>
+                                      <Check className="h-3 w-3 text-emerald-600" />
+                                      Applied
+                                    </>
+                                  ) : (
+                                    <>
+                                      <Wand2 className="h-3 w-3" />
+                                      Apply to Resume
+                                    </>
+                                  )}
+                                </Button>
+                              </div>
                             </div>
                           ))}
                         </div>

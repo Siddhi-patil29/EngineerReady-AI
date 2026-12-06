@@ -4,6 +4,7 @@ import { ENGINEERING_BRANCHES } from "@/data/branches";
 import { isGeminiConfigured } from "@/lib/gemini/client";
 import {
   analyzeResumeWithGemini,
+  importAndAuditOldResumeWithGemini,
   suggestResumeContentWithGemini,
   type ResumeAccentColor,
   type ResumeContactInfo,
@@ -15,18 +16,27 @@ import {
   type ResumeSuggestField,
   type ResumeTemplateId,
 } from "@/lib/gemini/resume";
+import { extractTextFromDocxBuffer } from "@/lib/resume/extract-docx";
 
 const VALID_TEMPLATES = new Set<ResumeTemplateId>([
   "classic-ats",
   "modern-sidebar",
   "minimal-tech",
   "executive-serif",
+  "two-tone-banner",
+  "compact-grid",
+  "right-sidebar",
+  "timeline-pro",
 ]);
 
 const VALID_FONTS = new Set<ResumeFontOption>([
   "jakarta",
   "inter",
+  "dm-sans",
+  "work-sans",
+  "space-grotesk",
   "serif",
+  "source-serif",
   "mono-tech",
 ]);
 
@@ -35,6 +45,8 @@ const VALID_ACCENTS = new Set<ResumeAccentColor>([
   "electric",
   "teal",
   "slate",
+  "indigo",
+  "burgundy",
 ]);
 
 const VALID_SUGGEST_FIELDS = new Set<ResumeSuggestField>([
@@ -135,7 +147,9 @@ export async function POST(request: Request) {
       ? "analyze"
       : body.action === "suggest"
         ? "suggest"
-        : "save";
+        : body.action === "import_old"
+          ? "import_old"
+          : "save";
   const resumeId =
     typeof body.id === "string" && body.id.trim() ? body.id.trim() : null;
 
@@ -148,11 +162,154 @@ export async function POST(request: Request) {
     );
   }
 
-  const title = sanitizeString(body.title, 150) || `${branch.code} Resume`;
   const targetRole =
     sanitizeString(body.targetRole, 120) ||
     branch.targetRoles[0] ||
     "Graduate Engineer";
+
+  if (action === "import_old") {
+    if (!isGeminiConfigured()) {
+      return NextResponse.json(
+        {
+          code: "GEMINI_NOT_CONFIGURED",
+          error: "GEMINI_API_KEY is not configured on the server.",
+        },
+        { status: 503 }
+      );
+    }
+
+    const fileName = sanitizeString(body.fileName, 200).toLowerCase();
+    const rawFileBase64 =
+      typeof body.fileBase64 === "string" ? body.fileBase64.trim() : "";
+    let rawText = sanitizeString(body.rawText, 24000);
+    let pdfBase64: string | undefined;
+
+    if (rawFileBase64) {
+      if (rawFileBase64.length > 5_200_000) {
+        return NextResponse.json(
+          { error: "Uploaded resume file is too large (max ~3.5 MB)." },
+          { status: 400 }
+        );
+      }
+
+      if (fileName.endsWith(".pdf") || body.mimeType === "application/pdf") {
+        pdfBase64 = rawFileBase64;
+      } else if (
+        fileName.endsWith(".docx") ||
+        body.mimeType ===
+          "application/vnd.openxmlformats-officedocument.wordprocessingml.document"
+      ) {
+        try {
+          const buf = Buffer.from(rawFileBase64, "base64");
+          rawText = extractTextFromDocxBuffer(buf);
+        } catch {
+          return NextResponse.json(
+            {
+              error:
+                "Could not read .docx file. Please try exporting it as PDF or pasting the resume text.",
+            },
+            { status: 400 }
+          );
+        }
+      } else {
+        try {
+          rawText = Buffer.from(rawFileBase64, "base64").toString("utf8").trim();
+        } catch {
+          return NextResponse.json(
+            { error: "Unsupported text encoding in uploaded file." },
+            { status: 400 }
+          );
+        }
+      }
+    }
+
+    if (!pdfBase64 && rawText.length < 40) {
+      return NextResponse.json(
+        {
+          error:
+            "Please upload a PDF/DOCX/TXT resume file or paste at least 40 characters of your old resume.",
+        },
+        { status: 400 }
+      );
+    }
+
+    try {
+      const result = await importAndAuditOldResumeWithGemini({
+        branchName: branch.name,
+        branchCode: branch.code,
+        targetRole,
+        jobDescription: sanitizeString(body.jobDescription, 2000),
+        rawText: pdfBase64 ? undefined : rawText,
+        fileBase64: pdfBase64,
+        mimeType: pdfBase64 ? "application/pdf" : undefined,
+      });
+
+      const createDraft = body.createDraft !== false;
+      let createdResume: unknown = null;
+
+      if (createDraft) {
+        const ext = result.extracted;
+        const contactPayload: ResumeContactInfo = {
+          fullName: sanitizeString(ext.contactInfo.fullName, 120),
+          email: sanitizeString(ext.contactInfo.email, 160),
+          phone: sanitizeString(ext.contactInfo.phone, 40),
+          location: sanitizeString(ext.contactInfo.location, 120),
+          linkedin: sanitizeString(ext.contactInfo.linkedin, 200),
+          githubOrPortfolio: sanitizeString(
+            ext.contactInfo.githubOrPortfolio,
+            200
+          ),
+          portfolioUrl: sanitizeString(ext.contactInfo.portfolioUrl, 200),
+          photoDataUrl: "",
+          showPhoto: false,
+          templateId: "classic-ats",
+          fontFamily: "jakarta",
+          accentColor: "navy",
+        };
+
+        const { data: inserted, error: insertErr } = await supabase
+          .from("resumes")
+          .insert({
+            user_id: user.id,
+            title: sanitizeString(ext.suggestedTitle, 150) || "Imported Resume",
+            engineering_branch: branch.id,
+            target_role:
+              sanitizeString(ext.targetRole, 120) || targetRole,
+            contact_info: contactPayload,
+            summary: sanitizeString(ext.summary, 2000),
+            education: ext.education,
+            skills: ext.skills,
+            projects: ext.projects,
+            experience: ext.experience,
+            achievements: ext.achievements,
+            ats_score: result.atsScore,
+            ats_feedback: result.feedback,
+            model_used: result.modelUsed,
+          })
+          .select("*")
+          .single();
+
+        if (!insertErr && inserted) {
+          createdResume = inserted;
+        }
+      }
+
+      return NextResponse.json({
+        imported: result.extracted,
+        atsScore: result.atsScore,
+        feedback: result.feedback,
+        resume: createdResume,
+      });
+    } catch (err) {
+      const msg =
+        err instanceof Error
+          ? err.message
+          : "Old resume parsing and ATS audit failed.";
+      return NextResponse.json({ error: msg }, { status: 502 });
+    }
+  }
+
+  const title = sanitizeString(body.title, 150) || `${branch.code} Resume`;
   const summary = sanitizeString(body.summary, 2000);
 
   const rawContact = (body.contactInfo ?? {}) as Record<string, unknown>;
@@ -163,6 +320,7 @@ export async function POST(request: Request) {
     location: sanitizeString(rawContact.location, 120),
     linkedin: sanitizeString(rawContact.linkedin, 200),
     githubOrPortfolio: sanitizeString(rawContact.githubOrPortfolio, 200),
+    portfolioUrl: sanitizeString(rawContact.portfolioUrl, 200),
     photoDataUrl: sanitizePhotoDataUrl(rawContact.photoDataUrl),
     showPhoto: Boolean(rawContact.showPhoto),
     templateId: VALID_TEMPLATES.has(rawContact.templateId as ResumeTemplateId)
@@ -206,6 +364,7 @@ export async function POST(request: Request) {
           title: sanitizeString(item.title, 140),
           techOrTools: sanitizeString(item.techOrTools, 200),
           duration: sanitizeString(item.duration, 60),
+          link: sanitizeString(item.link, 200),
           bullets: sanitizeBullets(item.bullets),
         };
       })
