@@ -2,6 +2,9 @@
 
 An AI-powered career development and placement readiness platform built for engineering students across every major branch (CSE/IT, AI & Data Science, ECE, Electrical, Mechanical, Civil, and Chemical).
 
+- **Live Web App:** [https://engineerready-ai.vercel.app](https://engineerready-ai.vercel.app)
+- **GitHub Repository:** [https://github.com/Siddhi-patil29/EngineerReady-AI](https://github.com/Siddhi-patil29/EngineerReady-AI)
+
 ## Platform Modules, Quality Upgrade & Trust Pages (Stages 1–5)
 
 ### Core Modules & Honest Release Statuses
@@ -58,6 +61,7 @@ An AI-powered career development and placement readiness platform built for engi
 
 5. **Run quality checks:**
    ```bash
+   npm test
    npm run typecheck
    npm run lint
    npm run build
