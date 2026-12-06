@@ -1,6 +1,58 @@
 import { GoogleGenAI, Type } from "@google/genai";
 
 export const GEMINI_COACH_MODEL = "gemini-3.5-flash-lite";
+export const GEMINI_FALLBACK_MODELS = [
+  "gemini-2.5-flash",
+  "gemini-2.5-flash-lite",
+] as const;
+
+export function isTransientGeminiError(err: unknown): boolean {
+  const status =
+    typeof err === "object" && err !== null && "status" in err
+      ? Number((err as { status?: unknown }).status)
+      : NaN;
+  if (status === 429 || status === 502 || status === 503 || status === 504) {
+    return true;
+  }
+  const msg = err instanceof Error ? err.message : String(err ?? "");
+  return /503|429|UNAVAILABLE|RESOURCE_EXHAUSTED|high demand|overloaded|temporarily/i.test(
+    msg
+  );
+}
+
+/**
+ * Returns a GoogleGenAI client whose `models.generateContent` automatically
+ * falls back across healthy Gemini Flash models on transient 503/429 spikes.
+ */
+export function createGeminiClient(): GoogleGenAI {
+  const ai = new GoogleGenAI({ apiKey: process.env.GEMINI_API_KEY!.trim() });
+  const rawGenerateContent = ai.models.generateContent.bind(ai.models);
+
+  ai.models.generateContent = (async (
+    params: Parameters<GoogleGenAI["models"]["generateContent"]>[0]
+  ) => {
+    const modelsToTry = [
+      params.model,
+      ...GEMINI_FALLBACK_MODELS.filter((m) => m !== params.model),
+    ];
+
+    let lastError: unknown;
+    for (let i = 0; i < modelsToTry.length; i++) {
+      try {
+        return await rawGenerateContent({ ...params, model: modelsToTry[i] });
+      } catch (err) {
+        lastError = err;
+        if (!isTransientGeminiError(err) || i === modelsToTry.length - 1) {
+          throw err;
+        }
+        await new Promise((resolve) => setTimeout(resolve, 450 * (i + 1)));
+      }
+    }
+    throw lastError;
+  }) as GoogleGenAI["models"]["generateContent"];
+
+  return ai;
+}
 
 export function isGeminiConfigured(): boolean {
   const key = process.env.GEMINI_API_KEY;
@@ -94,7 +146,7 @@ export async function evaluateCommunicationWithGemini(
     throw new Error("GEMINI_NOT_CONFIGURED");
   }
 
-  const ai = new GoogleGenAI({ apiKey: process.env.GEMINI_API_KEY!.trim() });
+  const ai = createGeminiClient();
 
   const systemInstruction = `You are a senior engineering hiring manager and technical communication coach evaluating an engineering student's interview response.
 Be constructive, specific, and grounded strictly in what the student actually wrote.
@@ -235,7 +287,7 @@ export async function transcribeAudioWithGemini(input: {
     throw new Error("GEMINI_NOT_CONFIGURED");
   }
 
-  const ai = new GoogleGenAI({ apiKey: process.env.GEMINI_API_KEY!.trim() });
+  const ai = createGeminiClient();
   const branchHint = input.branchName
     ? `The speaker is an engineering student (${input.branchName}) answering an interview question.`
     : "The speaker is an engineering student answering an interview question.";
@@ -284,7 +336,7 @@ export async function generateResumeCoachPromptWithGemini(input: {
     throw new Error("GEMINI_NOT_CONFIGURED");
   }
 
-  const ai = new GoogleGenAI({ apiKey: process.env.GEMINI_API_KEY!.trim() });
+  const ai = createGeminiClient();
 
   const response = await ai.models.generateContent({
     model: GEMINI_COACH_MODEL,

@@ -1,5 +1,6 @@
-import { GoogleGenAI, Type } from "@google/genai";
+import { Type } from "@google/genai";
 import {
+  createGeminiClient,
   GEMINI_COACH_MODEL,
   isGeminiConfigured,
   normalizeList,
@@ -98,7 +99,7 @@ export async function generatePlacementPlaybookWithGemini(
     throw new Error("GEMINI_NOT_CONFIGURED");
   }
 
-  const ai = new GoogleGenAI({ apiKey: process.env.GEMINI_API_KEY!.trim() });
+  const ai = createGeminiClient();
 
   const prompt = `You are a senior campus placement director and technical hiring advisor preparing an engineering student for a real hiring drive.
 Company / Hiring Pattern: ${input.companyOrTrack}

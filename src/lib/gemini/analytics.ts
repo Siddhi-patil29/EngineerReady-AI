@@ -1,5 +1,6 @@
-import { GoogleGenAI, Type } from "@google/genai";
+import { Type } from "@google/genai";
 import {
+  createGeminiClient,
   GEMINI_COACH_MODEL,
   isGeminiConfigured,
   normalizeList,
@@ -41,7 +42,7 @@ export async function generateAnalyticsBriefWithGemini(
     throw new Error("GEMINI_NOT_CONFIGURED");
   }
 
-  const ai = new GoogleGenAI({ apiKey: process.env.GEMINI_API_KEY!.trim() });
+  const ai = createGeminiClient();
 
   const systemInstruction = `You are a Principal Engineering Career Strategist & Placement Readiness Analyst inside EngineerReady AI.
 Analyze the student's real cross-module performance telemetry accurately without inventing completed sessions, test scores, or projects that do not appear in the data.

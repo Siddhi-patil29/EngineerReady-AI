@@ -1,6 +1,9 @@
-import { GoogleGenAI } from "@google/genai";
 import { resolveBranch } from "@/data/branches";
-import { GEMINI_COACH_MODEL, isGeminiConfigured } from "@/lib/gemini/client";
+import {
+  createGeminiClient,
+  GEMINI_COACH_MODEL,
+  isGeminiConfigured,
+} from "@/lib/gemini/client";
 import {
   buildPortalLinks,
   getBranchTargetCompanies,
@@ -187,7 +190,7 @@ async function fetchGeminiGroundedSearch(
   }
 
   try {
-    const ai = new GoogleGenAI({ apiKey: process.env.GEMINI_API_KEY!.trim() });
+    const ai = createGeminiClient();
     const typeLabel =
       opportunityType === "internship"
         ? "internships"

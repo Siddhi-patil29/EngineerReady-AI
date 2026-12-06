@@ -1,5 +1,9 @@
-import { GoogleGenAI, Type } from "@google/genai";
-import { GEMINI_COACH_MODEL, isGeminiConfigured } from "@/lib/gemini/client";
+import { Type } from "@google/genai";
+import {
+  createGeminiClient,
+  GEMINI_COACH_MODEL,
+  isGeminiConfigured,
+} from "@/lib/gemini/client";
 
 export type RoadmapFocusTrack =
   | "campus_placement"
@@ -322,7 +326,7 @@ export async function generateCareerRoadmapWithGemini(
     throw new Error("GEMINI_NOT_CONFIGURED");
   }
 
-  const ai = new GoogleGenAI({ apiKey: process.env.GEMINI_API_KEY!.trim() });
+  const ai = createGeminiClient();
   const isPromptMode =
     input.generationMode === "prompt" && Boolean(input.customPrompt?.trim());
 
@@ -410,7 +414,7 @@ export async function refineCareerRoadmapWithPrompt(
     throw new Error("GEMINI_NOT_CONFIGURED");
   }
 
-  const ai = new GoogleGenAI({ apiKey: process.env.GEMINI_API_KEY!.trim() });
+  const ai = createGeminiClient();
 
   const completedTaskTitles = new Set<string>();
   for (const phase of input.existingMilestones) {

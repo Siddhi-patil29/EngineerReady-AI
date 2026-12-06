@@ -1,6 +1,7 @@
-import { GoogleGenAI, Type } from "@google/genai";
+import { Type } from "@google/genai";
 import {
   clampScore,
+  createGeminiClient,
   GEMINI_COACH_MODEL,
   isGeminiConfigured,
   normalizeList,
@@ -134,7 +135,7 @@ export async function analyzeResumeWithGemini(input: ResumeAuditInput): Promise<
     throw new Error("GEMINI_NOT_CONFIGURED");
   }
 
-  const ai = new GoogleGenAI({ apiKey: process.env.GEMINI_API_KEY!.trim() });
+  const ai = createGeminiClient();
 
   const formattedProjects = input.projects
     .map(
@@ -414,7 +415,7 @@ export async function suggestResumeContentWithGemini(
     throw new Error("GEMINI_NOT_CONFIGURED");
   }
 
-  const ai = new GoogleGenAI({ apiKey: process.env.GEMINI_API_KEY!.trim() });
+  const ai = createGeminiClient();
   const jdNote = input.jobDescription?.trim()
     ? `Target Job Description excerpt:\n${input.jobDescription.trim().slice(0, 1500)}`
     : "";
@@ -633,7 +634,7 @@ export async function importAndAuditOldResumeWithGemini(
     throw new Error("GEMINI_NOT_CONFIGURED");
   }
 
-  const ai = new GoogleGenAI({ apiKey: process.env.GEMINI_API_KEY!.trim() });
+  const ai = createGeminiClient();
 
   const instruction = `You are a senior engineering recruiter, resume parser, and ATS verification engine.
 Given the candidate's existing resume (provided either as PDF document or plain text), perform TWO tasks accurately:
@@ -1043,7 +1044,7 @@ export async function generateProfileResumeDraftWithGemini(input: {
     throw new Error("GEMINI_NOT_CONFIGURED");
   }
 
-  const ai = new GoogleGenAI({ apiKey: process.env.GEMINI_API_KEY!.trim() });
+  const ai = createGeminiClient();
 
   const prompt = `Create an ATS-optimized starter engineering resume draft tailored for this student's profile.
 Student Name: ${input.fullName}

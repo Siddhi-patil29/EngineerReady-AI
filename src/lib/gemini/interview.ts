@@ -1,6 +1,7 @@
-import { GoogleGenAI, Type } from "@google/genai";
+import { Type } from "@google/genai";
 import {
   clampScore,
+  createGeminiClient,
   GEMINI_COACH_MODEL,
   isGeminiConfigured,
   normalizeList,
@@ -55,7 +56,7 @@ export async function generateOpeningQuestion(
     throw new Error("GEMINI_NOT_CONFIGURED");
   }
 
-  const ai = new GoogleGenAI({ apiKey: process.env.GEMINI_API_KEY!.trim() });
+  const ai = createGeminiClient();
 
   const prompt = `You are a senior engineering interviewer conducting Question 1 of a mock interview.
 Candidate Track: ${ctx.branchName} (${ctx.branchCode})
@@ -150,7 +151,7 @@ export async function evaluateTurnAndAdvance(input: {
     throw new Error("GEMINI_NOT_CONFIGURED");
   }
 
-  const ai = new GoogleGenAI({ apiKey: process.env.GEMINI_API_KEY!.trim() });
+  const ai = createGeminiClient();
   const currentTurn = input.transcript[input.transcript.length - 1];
   const hasMoreQuestions = input.transcript.length < input.totalQuestions;
   const shouldGenerateNext = hasMoreQuestions && !input.hasCustomNextQuestion;

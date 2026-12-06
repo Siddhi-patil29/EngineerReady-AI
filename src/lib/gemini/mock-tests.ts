@@ -1,5 +1,9 @@
-import { GoogleGenAI, Type } from "@google/genai";
-import { GEMINI_COACH_MODEL, isGeminiConfigured } from "@/lib/gemini/client";
+import { type GoogleGenAI, Type } from "@google/genai";
+import {
+  createGeminiClient,
+  GEMINI_COACH_MODEL,
+  isGeminiConfigured,
+} from "@/lib/gemini/client";
 
 export type MockTestCategory =
   | "core_subjects"
@@ -216,7 +220,7 @@ export async function generateMockTestWithGemini(
     throw new Error("GEMINI_NOT_CONFIGURED");
   }
 
-  const ai = new GoogleGenAI({ apiKey: process.env.GEMINI_API_KEY!.trim() });
+  const ai = createGeminiClient();
   const totalWanted = Math.max(3, Math.min(30, Math.round(input.questionCount)));
 
   if (totalWanted <= 15) {
@@ -268,7 +272,7 @@ export async function generateTestDiagnosticWithGemini(
   }
 
   try {
-    const ai = new GoogleGenAI({ apiKey: process.env.GEMINI_API_KEY!.trim() });
+    const ai = createGeminiClient();
     const topicLines = input.topicBreakdown
       .map((t) => `- ${t.topic}: ${t.correct}/${t.total} (${t.accuracy}%)`)
       .join("\n");

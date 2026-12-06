@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { createClient } from "@/lib/supabase/server";
 import { resolveBranch } from "@/data/branches";
-import { isGeminiConfigured } from "@/lib/gemini/client";
+import { isGeminiConfigured, isTransientGeminiError } from "@/lib/gemini/client";
 import {
   askCareerMentorWithGemini,
   type MentorMessage,
@@ -345,6 +345,15 @@ export async function POST(request: Request) {
     return NextResponse.json({ thread: created }, { status: 201 });
   } catch (err) {
     console.error("Career Mentor POST error:", err);
+    if (isTransientGeminiError(err)) {
+      return NextResponse.json(
+        {
+          error:
+            "AI models are temporarily experiencing high demand. Please retry in a few seconds.",
+        },
+        { status: 503 }
+      );
+    }
     const message =
       err instanceof Error ? err.message : "Failed to consult AI Career Mentor.";
     return NextResponse.json({ error: message }, { status: 500 });
