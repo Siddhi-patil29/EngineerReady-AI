@@ -1,5 +1,7 @@
 @import "tailwindcss";
 
+@custom-variant dark (&:where(.dark, .dark *));
+
 @theme inline {
   --font-sans: var(--font-plus-jakarta), ui-sans-serif, system-ui, -apple-system, sans-serif;
   --font-mono: var(--font-jetbrains-mono), ui-monospace, SFMono-Regular, monospace;
@@ -62,6 +64,28 @@
   --radius: 0.625rem;
 }
 
+.dark {
+  --background: #060e1d;
+  --foreground: #f1f5f9;
+  --card: #0c192d;
+  --card-foreground: #f1f5f9;
+  --popover: #0c192d;
+  --popover-foreground: #f1f5f9;
+  --primary: #3b82f6;
+  --primary-foreground: #ffffff;
+  --secondary: #152642;
+  --secondary-foreground: #e2e8f0;
+  --muted: #112240;
+  --muted-foreground: #94a3b8;
+  --accent: #162a4a;
+  --accent-foreground: #60a5fa;
+  --destructive: #ef4444;
+  --destructive-foreground: #ffffff;
+  --border: #1e3354;
+  --input: #274066;
+  --ring: #3b82f6;
+}
+
 @layer base {
   * {
     @apply border-border;
@@ -82,6 +106,61 @@
     linear-gradient(to right, rgba(15, 23, 42, 0.04) 1px, transparent 1px),
     linear-gradient(to bottom, rgba(15, 23, 42, 0.04) 1px, transparent 1px);
   background-size: 40px 40px;
+}
+
+.dark .bg-engineering-grid {
+  background-image:
+    linear-gradient(to right, rgba(148, 163, 184, 0.07) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(148, 163, 184, 0.07) 1px, transparent 1px);
+}
+
+/* Harmonized dark-mode surfaces across app containers while keeping printable resume sheet light */
+.dark .bg-white:not(#resume-print-sheet):not(#resume-print-sheet *) {
+  background-color: #0c192d;
+}
+.dark .bg-white\/95:not(#resume-print-sheet):not(#resume-print-sheet *),
+.dark .bg-white\/90:not(#resume-print-sheet):not(#resume-print-sheet *) {
+  background-color: rgba(12, 25, 45, 0.92);
+}
+.dark [class*="bg-slate-50"]:not(#resume-print-sheet):not(#resume-print-sheet *) {
+  background-color: #0f2039;
+}
+.dark [class*="bg-slate-100"]:not(#resume-print-sheet):not(#resume-print-sheet *) {
+  background-color: #152946;
+}
+.dark [class*="bg-electric-50"]:not(#resume-print-sheet):not(#resume-print-sheet *) {
+  background-color: rgba(37, 99, 235, 0.14);
+}
+.dark .text-navy-900:not(#resume-print-sheet):not(#resume-print-sheet *) {
+  color: #f1f5f9;
+}
+.dark .text-slate-700:not(#resume-print-sheet):not(#resume-print-sheet *) {
+  color: #cbd5e1;
+}
+.dark .text-slate-600:not(#resume-print-sheet):not(#resume-print-sheet *) {
+  color: #94a3b8;
+}
+.dark .text-slate-500:not(#resume-print-sheet):not(#resume-print-sheet *) {
+  color: #94a3b8;
+}
+.dark [class*="border-slate-200"]:not(#resume-print-sheet):not(#resume-print-sheet *),
+.dark [class*="border-slate-100"]:not(#resume-print-sheet):not(#resume-print-sheet *) {
+  border-color: #1e3354;
+}
+
+@keyframes fadeInUp {
+  from {
+    opacity: 0;
+    transform: translateY(10px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.animate-fade-up {
+  animation: fadeInUp 0.4s ease-out both;
 }
 
 .bg-navy-grid {

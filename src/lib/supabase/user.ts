@@ -1,14 +1,66 @@
 import { createClient } from "@/lib/supabase/server";
 import type { DashboardUserSummary } from "@/components/dashboard/topbar";
 
+function deriveAcademicYearAndSem(
+  graduationYear: number | null,
+  explicitYear?: unknown,
+  explicitSemester?: unknown
+): { academicYear: number | null; currentSemester: number | null } {
+  const yearNum = Number(explicitYear);
+  const semNum = Number(explicitSemester);
+
+  if (
+    Number.isInteger(yearNum) &&
+    yearNum >= 1 &&
+    yearNum <= 5 &&
+    Number.isInteger(semNum) &&
+    semNum >= 1 &&
+    semNum <= 10
+  ) {
+    return { academicYear: yearNum, currentSemester: semNum };
+  }
+
+  if (!graduationYear) {
+    return { academicYear: null, currentSemester: null };
+  }
+
+  const now = new Date();
+  const currentCalendarYear = now.getFullYear();
+  const isOddSemSeason = now.getMonth() >= 6; // Jul-Dec typically odd sems (1,3,5,7)
+  const yearsRemaining = Math.max(0, graduationYear - currentCalendarYear);
+  const academicYear = Math.max(
+    1,
+    Math.min(4, 4 - yearsRemaining + (isOddSemSeason ? 1 : 0))
+  );
+  const currentSemester = Math.max(
+    1,
+    Math.min(8, academicYear * 2 - (isOddSemSeason ? 1 : 0))
+  );
+
+  return {
+    academicYear:
+      Number.isInteger(yearNum) && yearNum >= 1 && yearNum <= 5
+        ? yearNum
+        : academicYear,
+    currentSemester:
+      Number.isInteger(semNum) && semNum >= 1 && semNum <= 10
+        ? semNum
+        : currentSemester,
+  };
+}
+
 export async function getDashboardUser(): Promise<DashboardUserSummary> {
   const fallbackUser: DashboardUserSummary = {
     userId: null,
     isAuthenticated: false,
-    fullName: "Engineering Student",
+    hasConfiguredProfile: false,
+    fullName: "Guest Student",
     email: null,
     branchId: "cse",
-    graduationYear: 2027,
+    graduationYear: null,
+    academicYear: null,
+    currentSemester: null,
+    dailyGoalMinutes: 30,
     targetRole: null,
   };
 
@@ -31,14 +83,20 @@ export async function getDashboardUser(): Promise<DashboardUserSummary> {
       typeof metadata.full_name === "string" && metadata.full_name.trim()
         ? metadata.full_name.trim()
         : user.email?.split("@")[0] ?? "Engineering Student";
-    const fallbackBranch =
-      typeof metadata.engineering_branch === "string"
-        ? metadata.engineering_branch
-        : "cse";
-    const fallbackYear =
+    const metaBranch =
+      typeof metadata.engineering_branch === "string" &&
+      metadata.engineering_branch.trim()
+        ? metadata.engineering_branch.trim()
+        : null;
+    const metaYear =
       typeof metadata.graduation_year === "number"
         ? metadata.graduation_year
-        : 2027;
+        : null;
+    const metaGoal = Number(metadata.daily_goal_minutes);
+    const dailyGoalMinutes =
+      Number.isFinite(metaGoal) && metaGoal >= 10 && metaGoal <= 240
+        ? Math.round(metaGoal)
+        : 30;
 
     const { data: profile } = await supabase
       .from("student_profiles")
@@ -46,26 +104,33 @@ export async function getDashboardUser(): Promise<DashboardUserSummary> {
       .eq("id", user.id)
       .maybeSingle();
 
-    if (profile) {
-      return {
-        userId: user.id,
-        isAuthenticated: true,
-        fullName: profile.full_name || fallbackName,
-        email: profile.email || user.email || null,
-        branchId: profile.engineering_branch || fallbackBranch,
-        graduationYear: profile.graduation_year || fallbackYear,
-        targetRole: profile.target_role ?? null,
-      };
-    }
+    const effectiveBranch =
+      profile?.engineering_branch?.trim() || metaBranch || "cse";
+    const effectiveGradYear =
+      typeof profile?.graduation_year === "number"
+        ? profile.graduation_year
+        : metaYear;
+
+    const { academicYear, currentSemester } = deriveAcademicYearAndSem(
+      effectiveGradYear,
+      metadata.academic_year,
+      metadata.current_semester
+    );
 
     return {
       userId: user.id,
       isAuthenticated: true,
-      fullName: fallbackName,
-      email: user.email ?? null,
-      branchId: fallbackBranch,
-      graduationYear: fallbackYear,
-      targetRole: null,
+      hasConfiguredProfile: Boolean(
+        profile?.engineering_branch || metaBranch
+      ),
+      fullName: profile?.full_name || fallbackName,
+      email: profile?.email || user.email || null,
+      branchId: effectiveBranch,
+      graduationYear: effectiveGradYear,
+      academicYear,
+      currentSemester,
+      dailyGoalMinutes,
+      targetRole: profile?.target_role ?? null,
     };
   } catch {
     return fallbackUser;

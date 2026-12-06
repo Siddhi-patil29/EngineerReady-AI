@@ -13,6 +13,9 @@ export async function updateStudentProfileAction(formData: {
   fullName: string;
   engineeringBranch: string;
   graduationYear: number;
+  academicYear?: number;
+  currentSemester?: number;
+  dailyGoalMinutes?: number;
   targetRole: string;
 }): Promise<ProfileActionResult> {
   const supabase = await createClient();
@@ -60,33 +63,67 @@ export async function updateStudentProfileAction(formData: {
     };
   }
 
-  const trimmedRole = formData.targetRole.trim().slice(0, 120);
-
-  const { error } = await supabase.from("student_profiles").upsert(
-    {
-      id: user.id,
-      full_name: trimmedName,
-      email: user.email ?? "",
-      engineering_branch: branchId,
-      graduation_year: year,
-      target_role: trimmedRole || null,
-    },
-    { onConflict: "id" }
+  const academicYear = Math.max(
+    1,
+    Math.min(5, Math.round(Number(formData.academicYear) || 3))
+  );
+  const currentSemester = Math.max(
+    1,
+    Math.min(10, Math.round(Number(formData.currentSemester) || 5))
+  );
+  const dailyGoalMinutes = Math.max(
+    10,
+    Math.min(240, Math.round(Number(formData.dailyGoalMinutes) || 30))
   );
 
-  if (error) {
+  const trimmedRole = formData.targetRole.trim().slice(0, 120);
+
+  const [profileRes, metaRes] = await Promise.all([
+    supabase.from("student_profiles").upsert(
+      {
+        id: user.id,
+        full_name: trimmedName,
+        email: user.email ?? "",
+        engineering_branch: branchId,
+        graduation_year: year,
+        target_role: trimmedRole || null,
+      },
+      { onConflict: "id" }
+    ),
+    supabase.auth.updateUser({
+      data: {
+        full_name: trimmedName,
+        engineering_branch: branchId,
+        graduation_year: year,
+        academic_year: academicYear,
+        current_semester: currentSemester,
+        daily_goal_minutes: dailyGoalMinutes,
+      },
+    }),
+  ]);
+
+  if (profileRes.error) {
     return {
       ok: false,
-      message: error.message || "Failed to update student profile.",
+      message: profileRes.error.message || "Failed to update student profile.",
+    };
+  }
+
+  if (metaRes.error) {
+    return {
+      ok: false,
+      message: metaRes.error.message || "Profile saved, but academic metadata could not sync.",
     };
   }
 
   revalidatePath("/dashboard");
   revalidatePath("/dashboard/settings");
   revalidatePath("/dashboard/communication-coach");
+  revalidatePath("/dashboard/analytics");
+  revalidatePath("/dashboard/career-mentor");
 
   return {
     ok: true,
-    message: "Profile saved to Supabase.",
+    message: "Profile, academic year/semester, and daily goal saved.",
   };
 }

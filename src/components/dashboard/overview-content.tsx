@@ -10,11 +10,12 @@ import {
   BookOpen,
   Briefcase,
   Calendar,
+  CheckCircle2,
   ClipboardCheck,
+  Clock,
   Compass,
   FileText,
   Info,
-  Layers,
   Map as MapIcon,
   Mic,
   Target,
@@ -231,6 +232,31 @@ export function OverviewContent({
     roadmapAvg
   );
 
+  const todayIsoDate = new Date().toISOString().slice(0, 10);
+  const todaySessions = recentSessions.filter(
+    (s) => s.created_at.slice(0, 10) === todayIsoDate
+  );
+  const dailyGoalMinutes = user.dailyGoalMinutes ?? 30;
+  const estimatedMinutesToday = todaySessions.length * 15;
+  const dailyGoalProgress = Math.min(
+    100,
+    Math.round((estimatedMinutesToday / dailyGoalMinutes) * 100)
+  );
+  const doneCommOrIntToday = todaySessions.some(
+    (s) => s.kind === "communication" || s.kind === "interview"
+  );
+  const doneTestOrRoadmapToday = todaySessions.some(
+    (s) => s.kind === "test" || s.kind === "roadmap"
+  );
+  const doneResumeOrPlacementToday = todaySessions.some(
+    (s) => s.kind === "resume" || s.kind === "placement"
+  );
+
+  const scoredHistory = recentSessions
+    .filter((s) => typeof s.score === "number")
+    .slice(0, 6)
+    .reverse();
+
   return (
     <div className="space-y-6">
       {/* Guest Preview Notice */}
@@ -260,26 +286,58 @@ export function OverviewContent({
       )}
 
       {/* Welcome Header & Branch Context Switcher */}
-      <div className="flex flex-col gap-4 rounded-2xl border border-slate-200 bg-white p-6 shadow-2xs lg:flex-row lg:items-center lg:justify-between">
+      <div className="flex flex-col gap-4 rounded-2xl border border-slate-200 bg-white p-6 shadow-2xs lg:flex-row lg:items-center lg:justify-between animate-fade-up">
         <div className="space-y-1.5">
           <div className="flex flex-wrap items-center gap-2">
             <Badge variant="electric" className="font-mono">
               {activeBranch.code}
             </Badge>
-            <span className="text-xs font-medium text-slate-500">
-              Class of {user.graduationYear}
-            </span>
-            {user.targetRole && (
-              <Badge variant="secondary" className="text-[11px]">
-                Target: {user.targetRole}
+            {user.academicYear && user.currentSemester ? (
+              <Badge variant="secondary" className="font-mono text-[11px]">
+                Year {user.academicYear} • Sem {user.currentSemester}
               </Badge>
+            ) : (
+              <Link
+                href="/dashboard/settings"
+                className="text-xs font-medium text-electric-500 hover:underline"
+              >
+                + Set Academic Year &amp; Semester
+              </Link>
             )}
+            {user.graduationYear ? (
+              <span className="text-xs font-medium text-slate-500">
+                Class of {user.graduationYear}
+              </span>
+            ) : (
+              <Link
+                href="/dashboard/settings"
+                className="text-xs font-medium text-slate-500 hover:text-electric-500"
+              >
+                • Graduation Year unset
+              </Link>
+            )}
+            {user.targetRole ? (
+              <Badge variant="outline" className="text-[11px]">
+                Career Goal: {user.targetRole}
+              </Badge>
+            ) : user.isAuthenticated ? (
+              <Link
+                href="/dashboard/settings"
+                className="text-xs font-medium text-electric-500 hover:underline"
+              >
+                + Set Career Goal
+              </Link>
+            ) : null}
           </div>
           <h2 className="text-2xl font-bold tracking-tight text-navy-900">
-            Welcome, {user.fullName}
+            {user.isAuthenticated
+              ? `Welcome back, ${user.fullName}`
+              : "Engineering Career Workspace"}
           </h2>
           <p className="text-sm text-slate-600 max-w-2xl">
-            {activeBranch.name} — {activeBranch.tagline}
+            {user.hasConfiguredProfile
+              ? `${activeBranch.name} — ${activeBranch.tagline}`
+              : `Currently previewing ${activeBranch.name}. Switch tracks anytime or save your branch & semester in Profile Settings.`}
           </p>
         </div>
 
@@ -288,7 +346,7 @@ export function OverviewContent({
             htmlFor="dashboard-branch-select"
             className="text-xs font-semibold uppercase tracking-wider text-slate-500"
           >
-            Active Engineering Track
+            Active Engineering Branch
           </label>
           <BranchSelect
             id="dashboard-branch-select"
@@ -303,7 +361,7 @@ export function OverviewContent({
         <Card>
           <CardHeader className="flex flex-row items-center justify-between pb-2">
             <CardDescription className="text-xs font-semibold uppercase tracking-wider text-slate-500">
-              Readiness Average
+              Overall Progress
             </CardDescription>
             <Target className="h-4 w-4 text-electric-500" />
           </CardHeader>
@@ -324,6 +382,25 @@ export function OverviewContent({
         <Card>
           <CardHeader className="flex flex-row items-center justify-between pb-2">
             <CardDescription className="text-xs font-semibold uppercase tracking-wider text-slate-500">
+              Daily Practice Goal
+            </CardDescription>
+            <Clock className="h-4 w-4 text-electric-500" />
+          </CardHeader>
+          <CardContent>
+            <div className="text-2xl font-bold text-navy-900 font-mono">
+              {estimatedMinutesToday} / {dailyGoalMinutes} min
+            </div>
+            <p className="mt-1 text-xs text-slate-500">
+              {todaySessions.length} session
+              {todaySessions.length === 1 ? "" : "s"} logged today (
+              {dailyGoalProgress}%)
+            </p>
+          </CardContent>
+        </Card>
+
+        <Card>
+          <CardHeader className="flex flex-row items-center justify-between pb-2">
+            <CardDescription className="text-xs font-semibold uppercase tracking-wider text-slate-500">
               Completed Sessions
             </CardDescription>
             <Activity className="h-4 w-4 text-electric-500" />
@@ -335,7 +412,7 @@ export function OverviewContent({
             <p className="mt-1 text-xs text-slate-500">
               {completedTotal > 0
                 ? `${completedComm.length} coach • ${completedInterviews.length} int • ${scoredResumes.length} CV • ${completedTests.length} test`
-                : "All 8 career & readiness modules live"}
+                : "Record drills, tests, or CV checks to build telemetry"}
             </p>
           </CardContent>
         </Card>
@@ -352,63 +429,174 @@ export function OverviewContent({
               {activeBranch.targetRoles.length}
             </div>
             <p className="mt-1 text-xs text-slate-500 truncate">
-              {activeBranch.targetRoles[0]} &amp; more
-            </p>
-          </CardContent>
-        </Card>
-
-        <Card>
-          <CardHeader className="flex flex-row items-center justify-between pb-2">
-            <CardDescription className="text-xs font-semibold uppercase tracking-wider text-slate-500">
-              Active Release
-            </CardDescription>
-            <Layers className="h-4 w-4 text-electric-500" />
-          </CardHeader>
-          <CardContent>
-            <div className="text-2xl font-bold text-navy-900 font-mono">
-              Phase 9
-            </div>
-            <p className="mt-1 text-xs text-slate-500">
-              All 8 platform modules live
+              {user.targetRole || `${activeBranch.targetRoles[0]} & more`}
             </p>
           </CardContent>
         </Card>
       </div>
 
-      {/* Main Two-Column Section: Competency Chart + Branch Focus */}
+      {/* Main Two-Column Section: Competency & Skill Charts + Daily Goals + Branch Focus */}
       <div className="grid gap-6 lg:grid-cols-12">
-        <Card className="lg:col-span-7">
-          <CardHeader>
-            <div className="flex items-center justify-between gap-2">
-              <div>
-                <CardTitle className="text-lg">
-                  Target Competency Blueprint
-                </CardTitle>
-                <CardDescription>
-                  Role benchmarks for {activeBranch.shortName} alongside your
-                  recorded assessment scores.
-                </CardDescription>
+        <div className="lg:col-span-7 space-y-6">
+          <Card>
+            <CardHeader>
+              <div className="flex items-center justify-between gap-2">
+                <div>
+                  <CardTitle className="text-lg">
+                    Skill Improvement &amp; Readiness Blueprint
+                  </CardTitle>
+                  <CardDescription>
+                    Role benchmarks for {activeBranch.shortName} alongside your
+                    recorded assessment scores.
+                  </CardDescription>
+                </div>
+                <div className="flex items-center gap-2">
+                  <Badge variant="outline" className="font-mono text-[11px]">
+                    {overallAvg !== null ? `${overallAvg}% Avg` : "0% Recorded"}
+                  </Badge>
+                  <Link
+                    href="/dashboard/analytics"
+                    className="text-xs font-semibold text-electric-500 hover:underline whitespace-nowrap"
+                  >
+                    Deep Analytics →
+                  </Link>
+                </div>
               </div>
-              <div className="flex items-center gap-2">
-                <Badge variant="outline" className="font-mono text-[11px]">
-                  {overallAvg !== null ? `${overallAvg}% Avg` : "0% Recorded"}
-                </Badge>
+            </CardHeader>
+            <CardContent className="space-y-5">
+              <ReadinessChart
+                dimensions={dimensions}
+                branchCode={activeBranch.code}
+              />
+
+              {scoredHistory.length > 0 && (
+                <div className="rounded-xl border border-slate-200/80 bg-slate-50/70 p-4 space-y-2.5">
+                  <div className="flex items-center justify-between text-xs">
+                    <span className="font-semibold text-navy-900">
+                      Recent Score Trend ({scoredHistory.length} checkpoints)
+                    </span>
+                    <span className="font-mono text-slate-500">Latest right →</span>
+                  </div>
+                  <div className="grid grid-cols-6 gap-2 items-end h-20 pt-2">
+                    {scoredHistory.map((item) => {
+                      const val = Math.max(8, Math.min(100, item.score ?? 0));
+                      return (
+                        <div
+                          key={`trend-${item.kind}-${item.id}`}
+                          className="flex flex-col items-center gap-1 h-full justify-end"
+                          title={`${item.title}: ${item.score}/100`}
+                        >
+                          <span className="font-mono text-[10px] font-semibold text-navy-900">
+                            {item.score}%
+                          </span>
+                          <div className="w-full rounded-t-md bg-slate-200/70 h-12 flex items-end overflow-hidden">
+                            <div
+                              className="w-full rounded-t-md bg-electric-500 transition-all duration-300"
+                              style={{ height: `${val}%` }}
+                            />
+                          </div>
+                        </div>
+                      );
+                    })}
+                  </div>
+                </div>
+              )}
+            </CardContent>
+          </Card>
+
+          {/* Daily Practice Goals Widget */}
+          <Card>
+            <CardHeader className="pb-3">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div>
+                  <CardTitle className="text-base">
+                    Daily Practice Goals ({dailyGoalMinutes} min target)
+                  </CardTitle>
+                  <CardDescription className="text-xs">
+                    Build placement momentum with short daily engineering sprints
+                  </CardDescription>
+                </div>
                 <Link
-                  href="/dashboard/analytics"
-                  className="text-xs font-semibold text-electric-500 hover:underline whitespace-nowrap"
+                  href="/dashboard/settings"
+                  className="text-xs font-semibold text-electric-500 hover:underline"
                 >
-                  Deep Analytics →
+                  Adjust Goal
                 </Link>
               </div>
-            </div>
-          </CardHeader>
-          <CardContent>
-            <ReadinessChart
-              dimensions={dimensions}
-              branchCode={activeBranch.code}
-            />
-          </CardContent>
-        </Card>
+            </CardHeader>
+            <CardContent className="space-y-3">
+              <div className="h-2.5 w-full overflow-hidden rounded-full bg-slate-200">
+                <div
+                  className="h-full rounded-full bg-electric-500 transition-all duration-500"
+                  style={{ width: `${dailyGoalProgress}%` }}
+                />
+              </div>
+
+              <div className="grid gap-2.5 sm:grid-cols-3 pt-1">
+                <Link
+                  href="/dashboard/communication-coach"
+                  className="flex items-start gap-2 rounded-xl border border-slate-200 bg-slate-50/60 p-3 hover:border-blue-300 transition-colors"
+                >
+                  <CheckCircle2
+                    className={`h-4 w-4 shrink-0 mt-0.5 ${
+                      doneCommOrIntToday ? "text-emerald-600" : "text-slate-400"
+                    }`}
+                  />
+                  <div>
+                    <p className="text-xs font-semibold text-navy-900">
+                      1 Speaking / Interview Drill
+                    </p>
+                    <p className="text-[11px] text-slate-500">
+                      {doneCommOrIntToday ? "Done today" : "10–15 min"}
+                    </p>
+                  </div>
+                </Link>
+
+                <Link
+                  href="/dashboard/mock-tests"
+                  className="flex items-start gap-2 rounded-xl border border-slate-200 bg-slate-50/60 p-3 hover:border-blue-300 transition-colors"
+                >
+                  <CheckCircle2
+                    className={`h-4 w-4 shrink-0 mt-0.5 ${
+                      doneTestOrRoadmapToday
+                        ? "text-emerald-600"
+                        : "text-slate-400"
+                    }`}
+                  />
+                  <div>
+                    <p className="text-xs font-semibold text-navy-900">
+                      1 Mock Test / Roadmap Step
+                    </p>
+                    <p className="text-[11px] text-slate-500">
+                      {doneTestOrRoadmapToday ? "Done today" : "10–15 min"}
+                    </p>
+                  </div>
+                </Link>
+
+                <Link
+                  href="/dashboard/placement-prep"
+                  className="flex items-start gap-2 rounded-xl border border-slate-200 bg-slate-50/60 p-3 hover:border-blue-300 transition-colors"
+                >
+                  <CheckCircle2
+                    className={`h-4 w-4 shrink-0 mt-0.5 ${
+                      doneResumeOrPlacementToday
+                        ? "text-emerald-600"
+                        : "text-slate-400"
+                    }`}
+                  />
+                  <div>
+                    <p className="text-xs font-semibold text-navy-900">
+                      1 Resume / Drive Review
+                    </p>
+                    <p className="text-[11px] text-slate-500">
+                      {doneResumeOrPlacementToday ? "Done today" : "5–10 min"}
+                    </p>
+                  </div>
+                </Link>
+              </div>
+            </CardContent>
+          </Card>
+        </div>
 
         <div className="lg:col-span-5 space-y-6">
           <Card>

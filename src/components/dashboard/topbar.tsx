@@ -10,14 +10,19 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Sheet, SheetContent, SheetTitle, SheetTrigger } from "@/components/ui/sheet";
 import { SidebarNav } from "@/components/dashboard/sidebar-nav";
+import { ThemeToggle } from "@/components/shared/theme-toggle";
 
 export interface DashboardUserSummary {
   userId: string | null;
   isAuthenticated: boolean;
+  hasConfiguredProfile?: boolean;
   fullName: string;
   email: string | null;
   branchId: string;
-  graduationYear: number;
+  graduationYear: number | null;
+  academicYear?: number | null;
+  currentSemester?: number | null;
+  dailyGoalMinutes?: number;
   targetRole: string | null;
 }
 
@@ -76,7 +81,8 @@ export function Topbar({ user }: TopbarProps) {
         </div>
       </div>
 
-      <div className="flex items-center gap-3">
+      <div className="flex items-center gap-2.5 sm:gap-3">
+        <ThemeToggle />
         {user.isAuthenticated ? (
           <>
             <div className="hidden text-right sm:block">

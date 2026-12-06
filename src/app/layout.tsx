@@ -77,9 +77,17 @@ export default function RootLayout({
   return (
     <html
       lang="en"
+      suppressHydrationWarning
       className={`${plusJakarta.variable} ${jetbrainsMono.variable} ${inter.variable} ${merriweather.variable} ${dmSans.variable} ${workSans.variable} ${spaceGrotesk.variable} ${sourceSerif.variable}`}
     >
-      <body className="min-h-screen bg-background text-foreground">
+      <head>
+        <script
+          dangerouslySetInnerHTML={{
+            __html: `(function(){try{var t=localStorage.getItem("er-theme");var d=t==="dark"||(!t&&window.matchMedia("(prefers-color-scheme: dark)").matches);if(d){document.documentElement.classList.add("dark");}}catch(e){}})();`,
+          }}
+        />
+      </head>
+      <body className="min-h-screen bg-background text-foreground transition-colors duration-200">
         {children}
       </body>
     </html>

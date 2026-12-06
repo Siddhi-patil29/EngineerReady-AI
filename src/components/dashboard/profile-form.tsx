@@ -30,7 +30,16 @@ export function ProfileForm({ user }: ProfileFormProps) {
   const [fullName, setFullName] = useState(user.fullName);
   const [branch, setBranch] = useState(resolveBranch(user.branchId).id);
   const [graduationYear, setGraduationYear] = useState(
-    String(user.graduationYear || 2027)
+    String(user.graduationYear ?? new Date().getFullYear() + 1)
+  );
+  const [academicYear, setAcademicYear] = useState(
+    String(user.academicYear ?? 3)
+  );
+  const [currentSemester, setCurrentSemester] = useState(
+    String(user.currentSemester ?? 5)
+  );
+  const [dailyGoalMinutes, setDailyGoalMinutes] = useState(
+    String(user.dailyGoalMinutes ?? 30)
   );
   const [targetRole, setTargetRole] = useState(user.targetRole ?? "");
 
@@ -89,6 +98,9 @@ export function ProfileForm({ user }: ProfileFormProps) {
         fullName,
         engineeringBranch: branch,
         graduationYear: Number(graduationYear),
+        academicYear: Number(academicYear),
+        currentSemester: Number(currentSemester),
+        dailyGoalMinutes: Number(dailyGoalMinutes),
         targetRole,
       });
       setFeedback(result);
@@ -167,8 +179,58 @@ export function ProfileForm({ user }: ProfileFormProps) {
         </div>
       </div>
 
+      <div className="grid gap-4 sm:grid-cols-3">
+        <div className="space-y-1.5">
+          <Label htmlFor="profile-acad-year">Academic Year</Label>
+          <Select value={academicYear} onValueChange={setAcademicYear}>
+            <SelectTrigger id="profile-acad-year">
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value="1">1st Year (FY)</SelectItem>
+              <SelectItem value="2">2nd Year (SY)</SelectItem>
+              <SelectItem value="3">3rd Year (TY)</SelectItem>
+              <SelectItem value="4">4th / Final Year</SelectItem>
+              <SelectItem value="5">5th Year (Dual/M.Tech)</SelectItem>
+            </SelectContent>
+          </Select>
+        </div>
+
+        <div className="space-y-1.5">
+          <Label htmlFor="profile-sem">Current Semester</Label>
+          <Select value={currentSemester} onValueChange={setCurrentSemester}>
+            <SelectTrigger id="profile-sem">
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              {[1, 2, 3, 4, 5, 6, 7, 8].map((s) => (
+                <SelectItem key={s} value={String(s)}>
+                  Semester {s}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+        </div>
+
+        <div className="space-y-1.5">
+          <Label htmlFor="profile-daily-goal">Daily Practice Goal</Label>
+          <Select value={dailyGoalMinutes} onValueChange={setDailyGoalMinutes}>
+            <SelectTrigger id="profile-daily-goal">
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value="15">15 mins / day</SelectItem>
+              <SelectItem value="30">30 mins / day</SelectItem>
+              <SelectItem value="45">45 mins / day</SelectItem>
+              <SelectItem value="60">60 mins / day</SelectItem>
+              <SelectItem value="90">90 mins / day</SelectItem>
+            </SelectContent>
+          </Select>
+        </div>
+      </div>
+
       <div className="space-y-1.5">
-        <Label htmlFor="profile-role">Target Role (Optional)</Label>
+        <Label htmlFor="profile-role">Career Goal / Target Role (Optional)</Label>
         <Input
           id="profile-role"
           placeholder="e.g. Embedded Firmware Engineer, Backend Developer"

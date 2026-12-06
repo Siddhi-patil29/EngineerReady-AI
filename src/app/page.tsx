@@ -4,6 +4,7 @@ import { HeroSection } from "@/components/landing/hero-section";
 import { FeaturesSection } from "@/components/landing/features-section";
 import { HowItWorksSection } from "@/components/landing/how-it-works-section";
 import { BranchesSection } from "@/components/landing/branches-section";
+import { BenefitsSection } from "@/components/landing/benefits-section";
 import { CtaSection } from "@/components/landing/cta-section";
 
 export default function LandingPage() {
@@ -15,6 +16,7 @@ export default function LandingPage() {
         <FeaturesSection />
         <HowItWorksSection />
         <BranchesSection />
+        <BenefitsSection />
         <CtaSection />
       </main>
       <Footer />
