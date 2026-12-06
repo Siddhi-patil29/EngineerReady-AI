@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import {
@@ -10,6 +10,7 @@ import {
   Check,
   CheckCircle2,
   Copy,
+  Download,
   FileText,
   FileUp,
   Globe,
@@ -23,11 +24,16 @@ import {
   ShieldCheck,
   Sparkles,
   Trash2,
+  UserCheck,
   Wand2,
   X,
 } from "lucide-react";
 import { resolveBranch } from "@/data/branches";
 import { BranchSelect } from "@/components/shared/branch-select";
+import {
+  compareResumeToJobDescription,
+  downloadResumePdfFile,
+} from "@/lib/resume/export-pdf";
 import type {
   ResumeAccentColor,
   ResumeAtsFeedback,
@@ -247,6 +253,7 @@ export function ResumeBuilderClient({
   const [oldResumeFileBase64, setOldResumeFileBase64] = useState("");
   const [oldResumeMimeType, setOldResumeMimeType] = useState("");
   const [isImportingOld, setIsImportingOld] = useState(false);
+  const [isGeneratingProfile, setIsGeneratingProfile] = useState(false);
   const [statusMessage, setStatusMessage] = useState<string | null>(null);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
 
@@ -711,6 +718,140 @@ export function ResumeBuilderClient({
     .map((line) => line.trim())
     .filter(Boolean);
 
+  async function handleGenerateFromProfile() {
+    setErrorMessage(null);
+    setStatusMessage(null);
+    const activeBranchObj = resolveBranch(branchId);
+    const effectiveRole =
+      targetRole.trim() ||
+      user.targetRole ||
+      activeBranchObj.targetRoles[0] ||
+      "Graduate Engineer";
+
+    // Populate structured contact & education fields immediately from user profile
+    setContactInfo((prev) => ({
+      ...prev,
+      fullName: user.isAuthenticated
+        ? user.fullName
+        : prev.fullName || "Engineering Candidate",
+      email: user.email || prev.email,
+    }));
+    setEducation((prev) => {
+      const first = prev[0] ?? {
+        institution: "",
+        degree: "B.Tech / B.E.",
+        branch: activeBranchObj.name,
+        graduationYear: "",
+        cgpa: "",
+      };
+      return [
+        {
+          ...first,
+          degree: first.degree || "B.Tech / B.E.",
+          branch: activeBranchObj.name,
+          graduationYear:
+            first.graduationYear ||
+            (user.graduationYear ? String(user.graduationYear) : ""),
+        },
+        ...prev.slice(1),
+      ];
+    });
+
+    if (!user.isAuthenticated || !geminiConfigured) {
+      setSummary(
+        `${activeBranchObj.name} candidate targeting ${effectiveRole} roles with foundations in ${activeBranchObj.coreSubjects
+          .slice(0, 3)
+          .join(", ")}.`
+      );
+      setSkills([
+        {
+          category: "Core Engineering",
+          items: activeBranchObj.coreSubjects.join(", "),
+        },
+        {
+          category: "Tools & Standards",
+          items: activeBranchObj.toolsAndStandards.join(", "),
+        },
+      ]);
+      setStatusMessage(
+        "Populated structured resume draft from your profile and engineering branch. Sign in with Gemini configured for AI project & bullet scaffolding."
+      );
+      return;
+    }
+
+    setIsGeneratingProfile(true);
+    try {
+      const res = await fetch("/api/resume-builder", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          action: "generate_from_profile",
+          engineeringBranch: branchId,
+          targetRole: effectiveRole,
+        }),
+      });
+      const payload = (await res.json()) as {
+        draft?: {
+          summary: string;
+          skills: ResumeSkillGroup[];
+          projects: ResumeProjectItem[];
+          achievements: string[];
+          targetRole: string;
+          graduationYear?: string;
+        };
+        error?: string;
+      };
+
+      if (!res.ok || !payload.draft) {
+        setErrorMessage(
+          payload.error ?? "Failed to generate resume draft from profile."
+        );
+        return;
+      }
+
+      setTitle(`${activeBranchObj.code} ${payload.draft.targetRole} Resume`);
+      setTargetRole(payload.draft.targetRole);
+      setSummary(payload.draft.summary);
+      if (payload.draft.skills.length > 0) setSkills(payload.draft.skills);
+      if (payload.draft.projects.length > 0) setProjects(payload.draft.projects);
+      if (payload.draft.achievements.length > 0) {
+        setAchievementsText(payload.draft.achievements.join("\n"));
+      }
+      setRightTab("preview");
+      setStatusMessage(
+        "Generated tailored draft from your student profile. Replace [X%] placeholders with your real project metrics and click Save Draft."
+      );
+    } catch {
+      setErrorMessage("Network error while generating resume from profile.");
+    } finally {
+      setIsGeneratingProfile(false);
+    }
+  }
+
+  const jdComparison = useMemo(() => {
+    const resumeCorpus = [
+      targetRole,
+      summary,
+      skills.map((s) => `${s.category} ${s.items}`).join(" "),
+      projects
+        .map((p) => `${p.title} ${p.techOrTools} ${p.bullets.join(" ")}`)
+        .join(" "),
+      experience
+        .map((e) => `${e.role} ${e.organization} ${e.bullets.join(" ")}`)
+        .join(" "),
+      achievementsText,
+    ].join(" ");
+    return compareResumeToJobDescription(resumeCorpus, jobDescription);
+  }, [
+    targetRole,
+    summary,
+    skills,
+    projects,
+    experience,
+    achievementsText,
+    jobDescription,
+  ]);
+
   // Live Client-Side ATS Verification Checks
   const activeTemplateObj =
     RESUME_TEMPLATES.find((t) => t.id === (contactInfo.templateId ?? "classic-ats")) ??
@@ -774,6 +915,20 @@ export function ResumeBuilderClient({
               </SelectContent>
             </Select>
           )}
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            disabled={isGeneratingProfile}
+            onClick={() => void handleGenerateFromProfile()}
+          >
+            {isGeneratingProfile ? (
+              <Loader2 className="h-3.5 w-3.5 animate-spin" />
+            ) : (
+              <UserCheck className="h-3.5 w-3.5 text-electric-500" />
+            )}
+            Generate from Profile
+          </Button>
           <Button
             type="button"
             variant={showOldImport ? "electric" : "outline"}
@@ -1515,12 +1670,65 @@ export function ResumeBuilderClient({
                     </Label>
                     <textarea
                       id="res-jd"
-                      rows={2}
-                      placeholder="Paste a job description here before clicking AI ATS Audit..."
+                      rows={3}
+                      placeholder="Paste a job description here to inspect live keyword coverage and improve your AI ATS Audit..."
                       value={jobDescription}
                       onChange={(e) => setJobDescription(e.target.value)}
                       className="w-full rounded-lg border border-slate-200 bg-slate-50/70 p-3 text-xs text-navy-900 placeholder:text-slate-400 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-electric-500/25 focus-visible:border-electric-500"
                     />
+                    {jdComparison && jdComparison.totalKeywords > 0 && (
+                      <div className="rounded-xl border border-slate-200 bg-slate-50/70 p-3.5 space-y-2.5">
+                        <div className="flex items-center justify-between text-xs">
+                          <span className="font-bold text-navy-900">
+                            Live JD Keyword Match ({jdComparison.matchedKeywords.length}/
+                            {jdComparison.totalKeywords})
+                          </span>
+                          <Badge
+                            variant={
+                              jdComparison.matchPercentage >= 70
+                                ? "success"
+                                : jdComparison.matchPercentage >= 45
+                                  ? "electric"
+                                  : "warning"
+                            }
+                            className="font-mono text-[11px]"
+                          >
+                            {jdComparison.matchPercentage}% Matched
+                          </Badge>
+                        </div>
+                        <Progress value={jdComparison.matchPercentage} />
+                        {jdComparison.matchedKeywords.length > 0 && (
+                          <div className="flex flex-wrap gap-1 pt-0.5">
+                            {jdComparison.matchedKeywords.map((kw) => (
+                              <Badge key={kw} variant="success" className="text-[10px]">
+                                ✓ {kw}
+                              </Badge>
+                            ))}
+                          </div>
+                        )}
+                        {jdComparison.missingKeywords.length > 0 && (
+                          <div className="space-y-1">
+                            <p className="text-[11px] font-medium text-slate-600">
+                              Missing JD keywords (click to add to Skills):
+                            </p>
+                            <div className="flex flex-wrap gap-1">
+                              {jdComparison.missingKeywords.map((kw) => (
+                                <button
+                                  key={kw}
+                                  type="button"
+                                  onClick={() => handleInsertKeyword(kw)}
+                                  className="cursor-pointer hover:scale-[1.03] transition-transform"
+                                >
+                                  <Badge variant="warning" className="text-[10px]">
+                                    + {kw}
+                                  </Badge>
+                                </button>
+                              ))}
+                            </div>
+                          </div>
+                        )}
+                      </div>
+                    )}
                   </div>
                 </TabsContent>
 
@@ -1982,18 +2190,41 @@ export function ResumeBuilderClient({
                 </TabsTrigger>
               </TabsList>
 
-              <Button
-                type="button"
-                variant="outline"
-                size="sm"
-                onClick={() => {
-                  setRightTab("preview");
-                  setTimeout(() => window.print(), 100);
-                }}
-              >
-                <Printer className="h-3.5 w-3.5" />
-                Export PDF
-              </Button>
+              <div className="flex flex-wrap items-center gap-2">
+                <Button
+                  type="button"
+                  variant="electric"
+                  size="sm"
+                  onClick={() =>
+                    downloadResumePdfFile({
+                      title,
+                      targetRole,
+                      contactInfo,
+                      summary,
+                      education,
+                      skills,
+                      projects,
+                      experience,
+                      achievements: achievementsList,
+                    })
+                  }
+                >
+                  <Download className="h-3.5 w-3.5" />
+                  Download PDF
+                </Button>
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  onClick={() => {
+                    setRightTab("preview");
+                    setTimeout(() => window.print(), 100);
+                  }}
+                >
+                  <Printer className="h-3.5 w-3.5" />
+                  Print Sheet
+                </Button>
+              </div>
             </div>
 
             <TabsContent value="preview" className="space-y-3">
@@ -2326,6 +2557,57 @@ export function ResumeBuilderClient({
                           <p className="rounded-lg border border-emerald-200 bg-white p-2.5 text-xs font-medium text-navy-900 leading-relaxed">
                             {atsFeedback.featuredUpgrade.suggestedText}
                           </p>
+                        </div>
+                      )}
+
+                      {jdComparison && jdComparison.totalKeywords > 0 && (
+                        <div className="rounded-xl border border-blue-200 bg-electric-50/50 p-4 space-y-2.5">
+                          <div className="flex items-center justify-between text-xs">
+                            <span className="font-bold uppercase tracking-wider text-navy-900">
+                              Job Description Keyword Comparison
+                            </span>
+                            <Badge variant="electric" className="font-mono text-[11px]">
+                              {jdComparison.matchPercentage}% ({jdComparison.matchedKeywords.length}/
+                              {jdComparison.totalKeywords})
+                            </Badge>
+                          </div>
+                          <div className="grid gap-3 sm:grid-cols-2 text-xs">
+                            <div>
+                              <p className="font-semibold text-emerald-800 mb-1">
+                                Matched Keywords
+                              </p>
+                              <div className="flex flex-wrap gap-1">
+                                {jdComparison.matchedKeywords.length > 0 ? (
+                                  jdComparison.matchedKeywords.map((kw) => (
+                                    <Badge key={kw} variant="success" className="text-[10px]">
+                                      ✓ {kw}
+                                    </Badge>
+                                  ))
+                                ) : (
+                                  <span className="text-slate-500">None yet</span>
+                                )}
+                              </div>
+                            </div>
+                            <div>
+                              <p className="font-semibold text-amber-800 mb-1">
+                                Missing From Resume
+                              </p>
+                              <div className="flex flex-wrap gap-1">
+                                {jdComparison.missingKeywords.map((kw) => (
+                                  <button
+                                    key={kw}
+                                    type="button"
+                                    onClick={() => handleInsertKeyword(kw)}
+                                    className="cursor-pointer"
+                                  >
+                                    <Badge variant="warning" className="text-[10px]">
+                                      + {kw}
+                                    </Badge>
+                                  </button>
+                                ))}
+                              </div>
+                            </div>
+                          </div>
                         </div>
                       )}
 

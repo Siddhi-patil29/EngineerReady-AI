@@ -1016,3 +1016,155 @@ ${
     modelUsed: GEMINI_COACH_MODEL,
   };
 }
+
+export interface ProfileDraftResult {
+  summary: string;
+  skills: ResumeSkillGroup[];
+  projects: ResumeProjectItem[];
+  achievements: string[];
+}
+
+/**
+ * Generates an editable starter engineering resume draft from the student's
+ * saved academic profile, branch fundamentals, and career goal.
+ */
+export async function generateProfileResumeDraftWithGemini(input: {
+  fullName: string;
+  branchName: string;
+  branchCode: string;
+  coreSubjects: string[];
+  toolsAndStandards: string[];
+  graduationYear: number | null;
+  academicYear?: number | null;
+  currentSemester?: number | null;
+  targetRole: string;
+}): Promise<ProfileDraftResult> {
+  if (!isGeminiConfigured()) {
+    throw new Error("GEMINI_NOT_CONFIGURED");
+  }
+
+  const ai = new GoogleGenAI({ apiKey: process.env.GEMINI_API_KEY!.trim() });
+
+  const prompt = `Create an ATS-optimized starter engineering resume draft tailored for this student's profile.
+Student Name: ${input.fullName}
+Branch: ${input.branchName} (${input.branchCode})
+Core Branch Subjects: ${input.coreSubjects.join(", ")}
+Tools & Standards: ${input.toolsAndStandards.join(", ")}
+Academic Standing: ${
+    input.academicYear && input.currentSemester
+      ? `Year ${input.academicYear}, Semester ${input.currentSemester}`
+      : "Undergraduate Engineering"
+  }${input.graduationYear ? `, Class of ${input.graduationYear}` : ""}
+Career Goal / Target Role: ${input.targetRole}
+
+Rules:
+- NEVER invent fake prior companies, GPAs, or awards.
+- Build:
+  1. "summary": crisp 2-3 sentence engineering resume summary focused on ${input.targetRole}.
+  2. "skills": 3 categorized skill groups ("category", "items" comma-separated) calibrated to ${input.branchCode} & ${input.targetRole}.
+  3. "projects": 2 realistic branch-relevant starter/capstone project blueprints ("title", "techOrTools", "duration", "bullets": 2 action-verb bullets each using [X%] placeholders where the student should fill in their real measured result).
+  4. "achievements": 2 sample engineering achievement templates using clear [Your Result] placeholders ready to customize.`;
+
+  const res = await ai.models.generateContent({
+    model: GEMINI_COACH_MODEL,
+    contents: prompt,
+    config: {
+      temperature: 0.35,
+      responseMimeType: "application/json",
+      responseSchema: {
+        type: Type.OBJECT,
+        properties: {
+          summary: { type: Type.STRING },
+          skills: {
+            type: Type.ARRAY,
+            items: {
+              type: Type.OBJECT,
+              properties: {
+                category: { type: Type.STRING },
+                items: { type: Type.STRING },
+              },
+              required: ["category", "items"],
+            },
+          },
+          projects: {
+            type: Type.ARRAY,
+            items: {
+              type: Type.OBJECT,
+              properties: {
+                title: { type: Type.STRING },
+                techOrTools: { type: Type.STRING },
+                duration: { type: Type.STRING },
+                bullets: {
+                  type: Type.ARRAY,
+                  items: { type: Type.STRING },
+                },
+              },
+              required: ["title", "techOrTools", "duration", "bullets"],
+            },
+          },
+          achievements: {
+            type: Type.ARRAY,
+            items: { type: Type.STRING },
+          },
+        },
+        required: ["summary", "skills", "projects", "achievements"],
+      },
+    },
+  });
+
+  const parsed = JSON.parse(res.text || "{}") as Record<string, unknown>;
+
+  const skills: ResumeSkillGroup[] = Array.isArray(parsed.skills)
+    ? parsed.skills.slice(0, 5).map((s) => {
+        const obj = (s ?? {}) as Record<string, unknown>;
+        return {
+          category: String(obj.category ?? "Technical Skills").trim(),
+          items: String(obj.items ?? input.toolsAndStandards.join(", ")).trim(),
+        };
+      })
+    : [
+        {
+          category: "Core Engineering",
+          items: input.coreSubjects.slice(0, 4).join(", "),
+        },
+        {
+          category: "Tools & Standards",
+          items: input.toolsAndStandards.join(", "),
+        },
+      ];
+
+  const projects: ResumeProjectItem[] = Array.isArray(parsed.projects)
+    ? parsed.projects.slice(0, 3).map((p) => {
+        const obj = (p ?? {}) as Record<string, unknown>;
+        return {
+          title: String(obj.title ?? "Branch Engineering Project").trim(),
+          techOrTools: String(
+            obj.techOrTools ?? input.toolsAndStandards.slice(0, 3).join(", ")
+          ).trim(),
+          duration: String(obj.duration ?? "Semester Project").trim(),
+          link: "",
+          bullets: Array.isArray(obj.bullets)
+            ? obj.bullets
+                .map((b) => String(b ?? "").trim())
+                .filter(Boolean)
+                .slice(0, 4)
+            : ["Designed and validated prototype achieving [X%] benchmark target."],
+        };
+      })
+    : [];
+
+  return {
+    summary:
+      typeof parsed.summary === "string" && parsed.summary.trim()
+        ? parsed.summary.trim()
+        : `${input.branchName} student targeting ${input.targetRole} roles with strong foundations in ${input.coreSubjects
+            .slice(0, 3)
+            .join(", ")}.`,
+    skills,
+    projects,
+    achievements: normalizeList(
+      parsed.achievements,
+      "Completed [Department / Technical Competition] milestone with [Your Outcome]."
+    ),
+  };
+}

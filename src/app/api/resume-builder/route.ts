@@ -4,6 +4,7 @@ import { resolveBranch } from "@/data/branches";
 import { isGeminiConfigured } from "@/lib/gemini/client";
 import {
   analyzeResumeWithGemini,
+  generateProfileResumeDraftWithGemini,
   importAndAuditOldResumeWithGemini,
   suggestResumeContentWithGemini,
   type ResumeAccentColor,
@@ -150,7 +151,9 @@ export async function POST(request: Request) {
         ? "suggest"
         : body.action === "import_old"
           ? "import_old"
-          : "save";
+          : body.action === "generate_from_profile"
+            ? "generate_from_profile"
+            : "save";
   const resumeId =
     typeof body.id === "string" && body.id.trim() ? body.id.trim() : null;
 
@@ -161,6 +164,80 @@ export async function POST(request: Request) {
     sanitizeString(body.targetRole, 120) ||
     branch.targetRoles[0] ||
     "Graduate Engineer";
+
+  if (action === "generate_from_profile") {
+    if (!isGeminiConfigured()) {
+      return NextResponse.json(
+        {
+          code: "GEMINI_NOT_CONFIGURED",
+          error: "GEMINI_API_KEY is not configured on the server.",
+        },
+        { status: 503 }
+      );
+    }
+
+    const { data: profile } = await supabase
+      .from("student_profiles")
+      .select("full_name, graduation_year, target_role, engineering_branch")
+      .eq("id", user.id)
+      .maybeSingle();
+
+    const metadata = user.user_metadata ?? {};
+    const profileBranch = resolveBranch(
+      sanitizeString(body.engineeringBranch, 80) ||
+        profile?.engineering_branch ||
+        "cse"
+    );
+    const resolvedRole =
+      sanitizeString(body.targetRole, 120) ||
+      profile?.target_role ||
+      profileBranch.targetRoles[0] ||
+      "Graduate Engineer";
+
+    try {
+      const draft = await generateProfileResumeDraftWithGemini({
+        fullName:
+          profile?.full_name ||
+          (typeof metadata.full_name === "string" && metadata.full_name.trim()
+            ? metadata.full_name.trim()
+            : "Engineering Student"),
+        branchName: profileBranch.name,
+        branchCode: profileBranch.code,
+        coreSubjects: profileBranch.coreSubjects,
+        toolsAndStandards: profileBranch.toolsAndStandards,
+        graduationYear:
+          typeof profile?.graduation_year === "number"
+            ? profile.graduation_year
+            : null,
+        academicYear:
+          typeof metadata.academic_year === "number"
+            ? metadata.academic_year
+            : null,
+        currentSemester:
+          typeof metadata.current_semester === "number"
+            ? metadata.current_semester
+            : null,
+        targetRole: resolvedRole,
+      });
+
+      return NextResponse.json({
+        draft: {
+          ...draft,
+          branchId: profileBranch.id,
+          targetRole: resolvedRole,
+          graduationYear:
+            typeof profile?.graduation_year === "number"
+              ? String(profile.graduation_year)
+              : "",
+        },
+      });
+    } catch {
+      return NextResponse.json(
+        { error: "Failed to generate profile-based resume draft." },
+        { status: 502 }
+      );
+    }
+  }
 
   if (action === "import_old") {
     if (!isGeminiConfigured()) {
