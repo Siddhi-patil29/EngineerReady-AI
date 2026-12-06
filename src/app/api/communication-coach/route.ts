@@ -196,7 +196,23 @@ export async function POST(request: Request) {
     .eq("id", user.id)
     .maybeSingle();
 
+  const rawDuration = Number(body.durationSeconds);
+  const durationSeconds =
+    Number.isFinite(rawDuration) && rawDuration > 0
+      ? Math.min(1800, Math.round(rawDuration))
+      : null;
+
+  const rawPauses = Number(body.pauseCount);
+  const pauseCount =
+    Number.isFinite(rawPauses) && rawPauses >= 0
+      ? Math.min(100, Math.round(rawPauses))
+      : null;
+
   const metrics = countWordsAndFillers(studentResponse);
+  const wordsPerMinute =
+    durationSeconds && durationSeconds > 0 && metrics.wordCount > 0
+      ? Math.round((metrics.wordCount / durationSeconds) * 60)
+      : null;
 
   try {
     const evaluation = await evaluateCommunicationWithGemini({
@@ -208,7 +224,22 @@ export async function POST(request: Request) {
       studentResponse,
       targetRole: resumeTargetRole ?? profile?.target_role ?? null,
       resumeContext,
+      durationSeconds,
+      wordsPerMinute,
+      pauseCount,
     });
+
+    const mergedImprovements = [
+      ...evaluation.improvements,
+      ...evaluation.grammarAndVocab.map((item) => `[Grammar & Vocab] ${item}`),
+    ];
+
+    const summaryWithTelemetry =
+      durationSeconds && wordsPerMinute
+        ? `${evaluation.coachSummary} [Pace: ${wordsPerMinute} WPM • Duration: ${durationSeconds}s${
+            pauseCount !== null ? ` • Pauses: ${pauseCount}` : ""
+          }]`
+        : evaluation.coachSummary;
 
     const { data: saved, error: insertError } = await supabase
       .from("communication_sessions")
@@ -226,9 +257,9 @@ export async function POST(request: Request) {
         technical_precision_score: evaluation.technicalPrecisionScore,
         overall_score: evaluation.overallScore,
         strengths: evaluation.strengths,
-        improvements: evaluation.improvements,
+        improvements: mergedImprovements,
         improved_rewrite: evaluation.improvedRewrite,
-        coach_summary: evaluation.coachSummary,
+        coach_summary: summaryWithTelemetry,
         model_used: evaluation.modelUsed,
       })
       .select("*")
@@ -244,7 +275,18 @@ export async function POST(request: Request) {
       );
     }
 
-    return NextResponse.json({ session: saved }, { status: 201 });
+    return NextResponse.json(
+      {
+        session: saved,
+        deliveryMetrics: {
+          durationSeconds,
+          wordsPerMinute,
+          pauseCount,
+          grammarAndVocab: evaluation.grammarAndVocab,
+        },
+      },
+      { status: 201 }
+    );
   } catch (err) {
     const message =
       err instanceof Error ? err.message : "Failed to evaluate response.";

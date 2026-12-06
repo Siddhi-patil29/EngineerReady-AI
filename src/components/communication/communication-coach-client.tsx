@@ -5,18 +5,26 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import {
   AlertCircle,
+  BookOpenCheck,
   Check,
   CheckCircle2,
   Clock,
   Copy,
   FileText,
+  Gauge,
   History,
   Info,
   Loader2,
   Mic,
-  MicOff,
+  Pause,
+  Play,
+  RotateCcw,
+  ShieldCheck,
   Sparkles,
+  Square,
   Trash2,
+  TrendingUp,
+  Upload,
 } from "lucide-react";
 import { resolveBranch } from "@/data/branches";
 import { BranchSelect } from "@/components/shared/branch-select";
@@ -144,12 +152,18 @@ export function CommunicationCoachClient({
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [copiedRewrite, setCopiedRewrite] = useState(false);
 
-  // Voice dictation (MediaRecorder + Gemini transcription with Web Speech fallback)
+  // Voice dictation & audio upload (MediaRecorder + Pause/Replay + Consent + Gemini transcription)
+  const [audioConsent, setAudioConsent] = useState(false);
   const [mediaRecorderSupported, setMediaRecorderSupported] = useState(false);
   const [speechSupported, setSpeechSupported] = useState(false);
   const [isListening, setIsListening] = useState(false);
+  const [isPaused, setIsPaused] = useState(false);
   const [isTranscribing, setIsTranscribing] = useState(false);
   const [recordingSeconds, setRecordingSeconds] = useState(0);
+  const [pauseCount, setPauseCount] = useState(0);
+  const [recordedDurationSeconds, setRecordedDurationSeconds] = useState<number | null>(null);
+  const [recordedAudioUrl, setRecordedAudioUrl] = useState<string | null>(null);
+  const [recordedBlob, setRecordedBlob] = useState<Blob | null>(null);
   const [dictationError, setDictationError] = useState<string | null>(null);
 
   const recognitionRef = useRef<BrowserSpeechRecognition | null>(null);
@@ -157,6 +171,9 @@ export function CommunicationCoachClient({
   const mediaStreamRef = useRef<MediaStream | null>(null);
   const audioChunksRef = useRef<BlobPart[]>([]);
   const timerRef = useRef<ReturnType<typeof setInterval> | null>(null);
+  const activeSecondsRef = useRef<number>(0);
+  const audioFileInputRef = useRef<HTMLInputElement | null>(null);
+  const audioUrlRef = useRef<string | null>(null);
 
   useEffect(() => {
     const canRecord =
@@ -180,6 +197,7 @@ export function CommunicationCoachClient({
       }
       mediaStreamRef.current?.getTracks().forEach((track) => track.stop());
       if (timerRef.current) clearInterval(timerRef.current);
+      if (audioUrlRef.current) URL.revokeObjectURL(audioUrlRef.current);
     };
   }, []);
 
@@ -267,16 +285,159 @@ export function CommunicationCoachClient({
     }
   }
 
+  function setReplayAudio(blob: Blob) {
+    if (audioUrlRef.current) {
+      URL.revokeObjectURL(audioUrlRef.current);
+    }
+    const nextUrl = URL.createObjectURL(blob);
+    audioUrlRef.current = nextUrl;
+    setRecordedAudioUrl(nextUrl);
+    setRecordedBlob(blob);
+  }
+
+  async function transcribeAudioBlob(audioBlob: Blob, filename: string) {
+    if (!user.isAuthenticated || !geminiConfigured) {
+      setDictationError(
+        "Audio recorded/loaded for replay, but AI transcription requires signing in with GEMINI_API_KEY configured."
+      );
+      return;
+    }
+
+    setIsTranscribing(true);
+    try {
+      const formData = new FormData();
+      formData.append("audio", audioBlob, filename);
+      formData.append("branchId", branchId);
+
+      const res = await fetch("/api/communication-coach/transcribe", {
+        method: "POST",
+        body: formData,
+      });
+      const payload = (await res.json()) as {
+        transcript?: string;
+        warning?: string;
+        error?: string;
+      };
+
+      if (!res.ok) {
+        setDictationError(
+          payload.error ?? "Audio transcription failed. Please try again."
+        );
+        return;
+      }
+
+      if (payload.warning) {
+        setDictationError(payload.warning);
+        return;
+      }
+
+      const cleanTranscript = payload.transcript?.trim();
+      if (cleanTranscript) {
+        setResponseText((prev) =>
+          prev.trim() ? `${prev.trim()} ${cleanTranscript}` : cleanTranscript
+        );
+      }
+    } catch {
+      setDictationError("Network error while transcribing your audio.");
+    } finally {
+      setIsTranscribing(false);
+    }
+  }
+
+  function startActiveTimer() {
+    stopTimer();
+    timerRef.current = setInterval(() => {
+      activeSecondsRef.current += 1;
+      setRecordingSeconds(activeSecondsRef.current);
+    }, 1000);
+  }
+
+  function handlePauseResumeRecording() {
+    const recorder = mediaRecorderRef.current;
+    if (!recorder || !isListening) return;
+
+    if (recorder.state === "recording") {
+      recorder.pause();
+      stopTimer();
+      setIsPaused(true);
+      setPauseCount((prev) => prev + 1);
+    } else if (recorder.state === "paused") {
+      recorder.resume();
+      setIsPaused(false);
+      startActiveTimer();
+    }
+  }
+
+  function handleStopRecording() {
+    stopTimer();
+    setIsPaused(false);
+    if (mediaRecorderRef.current && mediaRecorderRef.current.state !== "inactive") {
+      mediaRecorderRef.current.stop();
+    }
+    recognitionRef.current?.stop();
+    setIsListening(false);
+  }
+
+  async function handleAudioFileUpload(e: React.ChangeEvent<HTMLInputElement>) {
+    setDictationError(null);
+    const file = e.target.files?.[0];
+    e.target.value = "";
+    if (!file) return;
+
+    if (!audioConsent) {
+      setDictationError(
+        "Please tick the microphone/audio consent box above before uploading audio."
+      );
+      return;
+    }
+
+    if (file.size > 10 * 1024 * 1024) {
+      setDictationError("Audio file must be under 10 MB.");
+      return;
+    }
+
+    setReplayAudio(file);
+    setPauseCount(0);
+
+    // Measure audio file duration cleanly via temporary Audio element
+    try {
+      const objectUrl = URL.createObjectURL(file);
+      const duration = await new Promise<number | null>((resolve) => {
+        const audio = new Audio(objectUrl);
+        audio.onloadedmetadata = () => {
+          const d = Number.isFinite(audio.duration)
+            ? Math.round(audio.duration)
+            : null;
+          URL.revokeObjectURL(objectUrl);
+          resolve(d);
+        };
+        audio.onerror = () => {
+          URL.revokeObjectURL(objectUrl);
+          resolve(null);
+        };
+      });
+      if (duration && duration > 0) {
+        setRecordedDurationSeconds(duration);
+      }
+    } catch {
+      // non-fatal
+    }
+
+    await transcribeAudioBlob(file, file.name || "uploaded-audio.webm");
+  }
+
   async function toggleDictation() {
     setDictationError(null);
 
     if (isListening) {
-      stopTimer();
-      if (mediaRecorderRef.current && mediaRecorderRef.current.state !== "inactive") {
-        mediaRecorderRef.current.stop();
-      }
-      recognitionRef.current?.stop();
-      setIsListening(false);
+      handleStopRecording();
+      return;
+    }
+
+    if (!audioConsent) {
+      setDictationError(
+        "Please check the consent box to allow microphone recording and server-side transcription."
+      );
       return;
     }
 
@@ -285,6 +446,10 @@ export function CommunicationCoachClient({
         const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
         mediaStreamRef.current = stream;
         audioChunksRef.current = [];
+        activeSecondsRef.current = 0;
+        setPauseCount(0);
+        setRecordingSeconds(0);
+        setIsPaused(false);
 
         const preferredTypes = [
           "audio/webm;codecs=opus",
@@ -313,6 +478,7 @@ export function CommunicationCoachClient({
           stream.getTracks().forEach((track) => track.stop());
           mediaStreamRef.current = null;
           setIsListening(false);
+          setIsPaused(false);
 
           const blobType = recorder.mimeType || supportedMime || "audio/webm";
           const audioBlob = new Blob(audioChunksRef.current, { type: blobType });
@@ -325,54 +491,15 @@ export function CommunicationCoachClient({
             return;
           }
 
-          setIsTranscribing(true);
-          try {
-            const formData = new FormData();
-            formData.append("audio", audioBlob, "response.webm");
-            formData.append("branchId", branchId);
-
-            const res = await fetch("/api/communication-coach/transcribe", {
-              method: "POST",
-              body: formData,
-            });
-            const payload = (await res.json()) as {
-              transcript?: string;
-              warning?: string;
-              error?: string;
-            };
-
-            if (!res.ok) {
-              setDictationError(
-                payload.error ?? "Audio transcription failed. Please try again."
-              );
-              return;
-            }
-
-            if (payload.warning) {
-              setDictationError(payload.warning);
-              return;
-            }
-
-            const cleanTranscript = payload.transcript?.trim();
-            if (cleanTranscript) {
-              setResponseText((prev) =>
-                prev.trim() ? `${prev.trim()} ${cleanTranscript}` : cleanTranscript
-              );
-            }
-          } catch {
-            setDictationError("Network error while transcribing your audio.");
-          } finally {
-            setIsTranscribing(false);
-          }
+          setRecordedDurationSeconds(Math.max(1, activeSecondsRef.current));
+          setReplayAudio(audioBlob);
+          await transcribeAudioBlob(audioBlob, "response.webm");
         };
 
         mediaRecorderRef.current = recorder;
         recorder.start(250);
         setIsListening(true);
-        setRecordingSeconds(0);
-        timerRef.current = setInterval(() => {
-          setRecordingSeconds((prev) => prev + 1);
-        }, 1000);
+        startActiveTimer();
         return;
       } catch (err) {
         stopTimer();
@@ -455,6 +582,8 @@ export function CommunicationCoachClient({
           promptQuestion,
           studentResponse: responseText.trim(),
           resumeId: selectedResumeId !== "none" ? selectedResumeId : undefined,
+          durationSeconds: recordedDurationSeconds ?? undefined,
+          pauseCount: recordedDurationSeconds ? pauseCount : undefined,
         }),
       });
 
@@ -806,38 +935,144 @@ export function CommunicationCoachClient({
               )}
 
               {/* Response Form */}
-              <form onSubmit={handleEvaluate} className="space-y-3 pt-2">
-                <div className="flex items-center justify-between gap-2">
+              <form onSubmit={handleEvaluate} className="space-y-3.5 pt-2">
+                <div className="flex flex-wrap items-center justify-between gap-2">
                   <Label htmlFor="student-response">2. Your Spoken / Written Draft</Label>
-                  <div className="flex items-center gap-2">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <input
+                      ref={audioFileInputRef}
+                      type="file"
+                      accept="audio/*,.mp3,.wav,.webm,.m4a,.ogg"
+                      className="hidden"
+                      onChange={(e) => void handleAudioFileUpload(e)}
+                    />
+                    <Button
+                      type="button"
+                      variant="outline"
+                      size="sm"
+                      disabled={isTranscribing || isListening || isEvaluating}
+                      onClick={() => {
+                        if (!audioConsent) {
+                          setDictationError(
+                            "Please confirm microphone & audio upload consent below first."
+                          );
+                          return;
+                        }
+                        audioFileInputRef.current?.click();
+                      }}
+                    >
+                      <Upload className="h-3.5 w-3.5" />
+                      Upload Audio
+                    </Button>
+
                     {(mediaRecorderSupported || speechSupported) && (
-                      <Button
-                        type="button"
-                        variant={isListening ? "destructive" : "outline"}
-                        size="sm"
-                        disabled={isTranscribing || isEvaluating}
-                        onClick={toggleDictation}
-                      >
-                        {isTranscribing ? (
-                          <>
-                            <Loader2 className="h-3.5 w-3.5 animate-spin" />
-                            Transcribing...
-                          </>
-                        ) : isListening ? (
-                          <>
-                            <MicOff className="h-3.5 w-3.5" />
-                            Stop ({recordingSeconds}s)
-                          </>
+                      <>
+                        {!isListening ? (
+                          <Button
+                            type="button"
+                            variant="electric"
+                            size="sm"
+                            disabled={isTranscribing || isEvaluating}
+                            onClick={toggleDictation}
+                          >
+                            {isTranscribing ? (
+                              <>
+                                <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                                Transcribing...
+                              </>
+                            ) : (
+                              <>
+                                <Mic className="h-3.5 w-3.5" />
+                                Start Recording
+                              </>
+                            )}
+                          </Button>
                         ) : (
                           <>
-                            <Mic className="h-3.5 w-3.5" />
-                            Dictate
+                            {mediaRecorderRef.current && (
+                              <Button
+                                type="button"
+                                variant="outline"
+                                size="sm"
+                                onClick={handlePauseResumeRecording}
+                              >
+                                {isPaused ? (
+                                  <>
+                                    <Play className="h-3.5 w-3.5 text-electric-500" />
+                                    Resume ({recordingSeconds}s)
+                                  </>
+                                ) : (
+                                  <>
+                                    <Pause className="h-3.5 w-3.5 text-amber-600" />
+                                    Pause ({recordingSeconds}s)
+                                  </>
+                                )}
+                              </Button>
+                            )}
+                            <Button
+                              type="button"
+                              variant="destructive"
+                              size="sm"
+                              onClick={handleStopRecording}
+                            >
+                              <Square className="h-3.5 w-3.5" />
+                              Stop
+                            </Button>
                           </>
                         )}
-                      </Button>
+                      </>
                     )}
                   </div>
                 </div>
+
+                {/* Explicit Consent Check before Microphone / Audio Upload */}
+                <label className="flex items-start gap-2.5 rounded-xl border border-slate-200 bg-slate-50/70 p-3 text-xs text-slate-700 cursor-pointer">
+                  <input
+                    type="checkbox"
+                    checked={audioConsent}
+                    onChange={(e) => {
+                      setAudioConsent(e.target.checked);
+                      if (e.target.checked) setDictationError(null);
+                    }}
+                    className="mt-0.5 h-4 w-4 rounded border-slate-300 text-electric-500 focus:ring-electric-500"
+                  />
+                  <span>
+                    <strong className="inline-flex items-center gap-1 text-navy-900">
+                      <ShieldCheck className="h-3.5 w-3.5 text-electric-500" />
+                      Audio &amp; Microphone Consent:
+                    </strong>{" "}
+                    Allow browser microphone recording or audio file upload to
+                    transcribe your spoken response on our server. Raw audio stays
+                    temporary for local replay and is not permanently stored (see{" "}
+                    <Link href="/privacy" className="text-electric-500 hover:underline">
+                      Privacy Policy
+                    </Link>
+                    ).
+                  </span>
+                </label>
+
+                {/* Replay Controls for Recorded or Uploaded Audio */}
+                {recordedAudioUrl && (
+                  <div className="rounded-xl border border-blue-200 bg-electric-50/50 p-3 space-y-2">
+                    <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
+                      <span className="font-semibold text-navy-900">
+                        Audio Clip Ready for Replay
+                        {recordedDurationSeconds ? ` (${recordedDurationSeconds}s • ${pauseCount} pause${pauseCount === 1 ? "" : "s"})` : ""}
+                      </span>
+                      {recordedBlob && (
+                        <button
+                          type="button"
+                          disabled={isTranscribing}
+                          onClick={() => void transcribeAudioBlob(recordedBlob, "replay.webm")}
+                          className="font-semibold text-electric-500 hover:underline cursor-pointer disabled:opacity-50"
+                        >
+                          {isTranscribing ? "Transcribing..." : "Re-transcribe clip"}
+                        </button>
+                      )}
+                    </div>
+                    <audio controls src={recordedAudioUrl} className="w-full h-9" />
+                  </div>
+                )}
 
                 {dictationError && (
                   <div
@@ -852,7 +1087,7 @@ export function CommunicationCoachClient({
                 <textarea
                   id="student-response"
                   rows={7}
-                  placeholder="Write or dictate your answer as you would deliver it in an interview..."
+                  placeholder="Write, record, or upload audio to draft your interview answer..."
                   value={responseText}
                   onChange={(e) => setResponseText(e.target.value)}
                   className="w-full rounded-xl border border-slate-200 bg-white p-3.5 text-sm leading-relaxed text-navy-900 placeholder:text-slate-400 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-electric-500/25 focus-visible:border-electric-500"
@@ -860,7 +1095,10 @@ export function CommunicationCoachClient({
 
                 <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-slate-500">
                   <span className="font-mono">
-                    {wordCount} words • ~{estimatedSeconds}s speaking pace
+                    {wordCount} words •{" "}
+                    {recordedDurationSeconds && recordedDurationSeconds > 0 && wordCount > 0
+                      ? `${Math.round((wordCount / recordedDurationSeconds) * 60)} WPM measured (${recordedDurationSeconds}s)`
+                      : `~${estimatedSeconds}s estimated pace`}
                   </span>
                   <span>Min. 20 characters for rubric scoring</span>
                 </div>
@@ -899,21 +1137,69 @@ export function CommunicationCoachClient({
           </Card>
         </div>
 
-        {/* Right: Evaluation Output & Saved History */}
+        {/* Right: Evaluation Output, Grammar, Pace Comparison & Saved History */}
         <div className="lg:col-span-6 space-y-6">
           <Card>
             <CardHeader>
-              <CardTitle className="text-lg">AI Rubric Feedback</CardTitle>
-              <CardDescription>
-                {activeEvaluation
-                  ? `${activeEvaluation.prompt_title} • ${new Date(
-                      activeEvaluation.created_at
-                    ).toLocaleDateString()}`
-                  : "Submit a response to inspect clarity, structure, and technical precision scores."}
-              </CardDescription>
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div>
+                  <CardTitle className="text-lg">AI Rubric Feedback</CardTitle>
+                  <CardDescription>
+                    {activeEvaluation
+                      ? `${activeEvaluation.prompt_title} • ${new Date(
+                          activeEvaluation.created_at
+                        ).toLocaleDateString()}`
+                      : "Submit a response to inspect clarity, structure, grammar, vocabulary, and pace diagnostics."}
+                  </CardDescription>
+                </div>
+                {activeEvaluation && (
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    onClick={() => {
+                      setResponseText("");
+                      setRecordedDurationSeconds(null);
+                      setPauseCount(0);
+                      setRecordedAudioUrl(null);
+                      setRecordedBlob(null);
+                    }}
+                  >
+                    <RotateCcw className="h-3.5 w-3.5" />
+                    Practice Another Attempt
+                  </Button>
+                )}
+              </div>
             </CardHeader>
             <CardContent>
-              {activeEvaluation ? (
+              {activeEvaluation ? (() => {
+                const paceMatch = activeEvaluation.coach_summary.match(
+                  /\[Pace:\s*(\d+)\s*WPM\s*•\s*Duration:\s*(\d+)s(?:\s*•\s*Pauses:\s*(\d+))?\]/i
+                );
+                const cleanSummary = activeEvaluation.coach_summary
+                  .replace(/\s*\[Pace:[^\]]+\]/i, "")
+                  .trim();
+                const measuredWpm = paceMatch ? Number(paceMatch[1]) : null;
+                const measuredDuration = paceMatch ? Number(paceMatch[2]) : null;
+                const measuredPauses = paceMatch && paceMatch[3] ? Number(paceMatch[3]) : null;
+
+                const grammarItems = activeEvaluation.improvements
+                  .filter((i) => i.startsWith("[Grammar & Vocab]"))
+                  .map((i) => i.replace(/^\[Grammar & Vocab\]\s*/, ""));
+                const generalImprovements = activeEvaluation.improvements.filter(
+                  (i) => !i.startsWith("[Grammar & Vocab]")
+                );
+
+                // Find prior attempt for progress comparison (prefer same prompt title, fallback previous session)
+                const otherSessions = sessions.filter(
+                  (s) => s.id !== activeEvaluation.id
+                );
+                const samePromptPrev = otherSessions.find(
+                  (s) => s.prompt_title === activeEvaluation.prompt_title
+                );
+                const comparisonBaseline = samePromptPrev ?? otherSessions[0] ?? null;
+
+                return (
                 <div className="space-y-5">
                   {/* Overall & Metrics */}
                   <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
@@ -951,7 +1237,77 @@ export function CommunicationCoachClient({
                     </div>
                   </div>
 
-                  {/* Progress Bars & Speech Diagnostics */}
+                  {/* Attempt Progress Comparison */}
+                  {comparisonBaseline && (
+                    <div className="rounded-xl border border-blue-200/80 bg-electric-50/50 p-3.5 space-y-2">
+                      <div className="flex items-center justify-between gap-2 text-xs">
+                        <span className="inline-flex items-center gap-1.5 font-bold text-navy-900">
+                          <TrendingUp className="h-3.5 w-3.5 text-electric-500" />
+                          Progress Comparison (
+                          {samePromptPrev ? "Previous Attempt on Prompt" : "Previous Session"})
+                        </span>
+                        <span className="font-mono text-[11px] text-slate-500">
+                          {new Date(comparisonBaseline.created_at).toLocaleDateString()}
+                        </span>
+                      </div>
+                      <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 text-xs">
+                        {[
+                          {
+                            label: "Overall",
+                            diff:
+                              activeEvaluation.overall_score -
+                              comparisonBaseline.overall_score,
+                          },
+                          {
+                            label: "Clarity",
+                            diff:
+                              activeEvaluation.clarity_score -
+                              comparisonBaseline.clarity_score,
+                          },
+                          {
+                            label: "Structure",
+                            diff:
+                              activeEvaluation.structure_score -
+                              comparisonBaseline.structure_score,
+                          },
+                          {
+                            label: "Fillers",
+                            diff:
+                              comparisonBaseline.filler_word_count -
+                              activeEvaluation.filler_word_count,
+                            invertLabel: true,
+                          },
+                        ].map((m) => (
+                          <div
+                            key={m.label}
+                            className="rounded-lg bg-white px-2.5 py-1.5 border border-slate-200/80 flex items-center justify-between"
+                          >
+                            <span className="text-slate-600">{m.label}</span>
+                            <span
+                              className={cn(
+                                "font-mono font-bold",
+                                m.diff > 0
+                                  ? "text-emerald-700"
+                                  : m.diff < 0
+                                    ? "text-rose-700"
+                                    : "text-slate-500"
+                              )}
+                            >
+                              {m.invertLabel
+                                ? m.diff > 0
+                                  ? `-${m.diff} fewer`
+                                  : m.diff < 0
+                                    ? `+${Math.abs(m.diff)} more`
+                                    : "0"
+                                : `${m.diff > 0 ? "+" : ""}${m.diff}`}
+                            </span>
+                          </div>
+                        ))}
+                      </div>
+                    </div>
+                  )}
+
+                  {/* Progress Bars & Pace / Pause Diagnostics */}
                   <div className="space-y-2.5 rounded-xl border border-slate-200 p-4">
                     <div className="flex items-center justify-between text-xs">
                       <span className="font-medium text-navy-900">Clarity</span>
@@ -979,9 +1335,18 @@ export function CommunicationCoachClient({
                     </div>
                     <Progress value={activeEvaluation.technical_precision_score} />
 
-                    <div className="pt-2 flex flex-wrap gap-3 text-xs font-mono text-slate-500 border-t border-slate-100 mt-3">
+                    <div className="pt-2.5 flex flex-wrap items-center gap-3 text-xs font-mono text-slate-500 border-t border-slate-100 mt-3">
                       <span>Words: {activeEvaluation.word_count}</span>
-                      <span>Detected fillers: {activeEvaluation.filler_word_count}</span>
+                      <span>Fillers: {activeEvaluation.filler_word_count}</span>
+                      {measuredWpm !== null && (
+                        <span className="inline-flex items-center gap-1 text-navy-900 font-semibold">
+                          <Gauge className="h-3.5 w-3.5 text-electric-500" />
+                          Pace: {measuredWpm} WPM ({measuredDuration}s)
+                        </span>
+                      )}
+                      {measuredPauses !== null && (
+                        <span>Pauses: {measuredPauses}</span>
+                      )}
                       <span>Model: {activeEvaluation.model_used}</span>
                     </div>
                   </div>
@@ -992,7 +1357,7 @@ export function CommunicationCoachClient({
                       Coach Summary
                     </p>
                     <p className="text-sm leading-relaxed text-slate-700">
-                      {activeEvaluation.coach_summary}
+                      {cleanSummary}
                     </p>
                   </div>
 
@@ -1017,10 +1382,10 @@ export function CommunicationCoachClient({
 
                     <div className="rounded-xl border border-amber-200 bg-amber-50/50 p-4">
                       <p className="text-xs font-semibold uppercase tracking-wider text-amber-800 mb-2">
-                        Improvements
+                        Structure &amp; Technical Improvements
                       </p>
                       <ul className="space-y-1.5">
-                        {activeEvaluation.improvements.map((item) => (
+                        {generalImprovements.map((item) => (
                           <li
                             key={item}
                             className="flex items-start gap-2 text-xs leading-relaxed text-amber-950"
@@ -1032,6 +1397,27 @@ export function CommunicationCoachClient({
                       </ul>
                     </div>
                   </div>
+
+                  {/* Grammar & Vocabulary Feedback */}
+                  {grammarItems.length > 0 && (
+                    <div className="rounded-xl border border-blue-200 bg-electric-50/50 p-4 space-y-2">
+                      <p className="flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wider text-navy-900">
+                        <BookOpenCheck className="h-3.5 w-3.5 text-electric-500" />
+                        Grammar &amp; Technical Vocabulary Feedback
+                      </p>
+                      <ul className="space-y-1.5">
+                        {grammarItems.map((item) => (
+                          <li
+                            key={item}
+                            className="flex items-start gap-2 text-xs leading-relaxed text-slate-700"
+                          >
+                            <span className="mt-1.5 h-1.5 w-1.5 rounded-full bg-electric-500 shrink-0" />
+                            <span>{item}</span>
+                          </li>
+                        ))}
+                      </ul>
+                    </div>
+                  )}
 
                   {/* Improved Model Rewrite */}
                   <div className="rounded-xl border border-navy-800/15 bg-navy-900 p-4 text-white space-y-2.5">
@@ -1064,7 +1450,8 @@ export function CommunicationCoachClient({
                     </p>
                   </div>
                 </div>
-              ) : (
+                );
+              })() : (
                 <div className="flex flex-col items-center justify-center rounded-xl border border-dashed border-slate-200 bg-slate-50/70 px-6 py-12 text-center">
                   <Sparkles className="h-8 w-8 text-slate-400 mb-3" />
                   <p className="text-sm font-semibold text-navy-900">

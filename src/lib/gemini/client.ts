@@ -54,6 +54,9 @@ export interface CommunicationEvaluationInput {
   studentResponse: string;
   targetRole?: string | null;
   resumeContext?: string | null;
+  durationSeconds?: number | null;
+  wordsPerMinute?: number | null;
+  pauseCount?: number | null;
 }
 
 export interface CommunicationEvaluationResult {
@@ -64,6 +67,7 @@ export interface CommunicationEvaluationResult {
   coachSummary: string;
   strengths: string[];
   improvements: string[];
+  grammarAndVocab: string[];
   improvedRewrite: string;
   modelUsed: string;
 }
@@ -99,13 +103,25 @@ Evaluate along three dimensions (0 to 100):
 - clarityScore: conciseness, logical flow, absence of rambling or vague filler.
 - structureScore: clear framing (e.g., STAR for behavioral, Problem -> Approach -> Tradeoff -> Result for technical pitches).
 - technicalPrecisionScore: accurate engineering terminology, concrete constraints, and domain rigor for ${input.branchName} (${input.branchCode}).
-Compute overallScore as a balanced weighted summary (0 to 100).`;
+Compute overallScore as a balanced weighted summary (0 to 100).
+IMPORTANT HONESTY CONSTRAINT: Evaluate ONLY the written/transcribed text and provided timing/pause telemetry. NEVER claim pronunciation grading, accent scoring, or vocal emotion analysis.`;
+
+  const deliveryContextLine =
+    input.durationSeconds && input.durationSeconds > 0
+      ? `\nRecorded Timing Telemetry: ${input.durationSeconds}s active speech${
+          input.wordsPerMinute ? ` (~${input.wordsPerMinute} words/minute)` : ""
+        }${
+          typeof input.pauseCount === "number"
+            ? `, ${input.pauseCount} recorded pause(s)`
+            : ""
+        }. (Benchmark engineering interview pace: ~120-160 WPM).`
+      : "";
 
   const userPrompt = `Engineering Branch: ${input.branchName} (${input.branchCode})
 Target Role: ${input.targetRole || "Entry-level Engineer / Intern"}
 Category: ${input.promptCategory}
 Prompt Title: ${input.promptTitle}
-Question Asked: ${input.promptQuestion}
+Question Asked: ${input.promptQuestion}${deliveryContextLine}
 ${
   input.resumeContext?.trim()
     ? `\nCandidate Resume Context (verify consistency and depth against their actual CV):\n${input.resumeContext.trim()}\n`
@@ -116,7 +132,7 @@ Student Response:
 ${input.studentResponse}
 """
 
-Provide an honest rubric evaluation, 2-4 specific strengths, 2-4 high-leverage improvements, a concise 2-sentence executive summary, and a polished model rewrite of the student's response.`;
+Provide an honest rubric evaluation, 2-4 specific strengths, 2-4 high-leverage structural/technical improvements, 2-3 specific grammar & technical vocabulary upgrades ("grammarAndVocab"), a concise 2-sentence executive summary, and a polished model rewrite of the student's response.`;
 
   const response = await ai.models.generateContent({
     model: GEMINI_COACH_MODEL,
@@ -153,6 +169,10 @@ Provide an honest rubric evaluation, 2-4 specific strengths, 2-4 high-leverage i
             type: Type.ARRAY,
             items: { type: Type.STRING },
           },
+          grammarAndVocab: {
+            type: Type.ARRAY,
+            items: { type: Type.STRING },
+          },
           improvedRewrite: { type: Type.STRING },
         },
         required: [
@@ -163,6 +183,7 @@ Provide an honest rubric evaluation, 2-4 specific strengths, 2-4 high-leverage i
           "coachSummary",
           "strengths",
           "improvements",
+          "grammarAndVocab",
           "improvedRewrite",
         ],
       },
@@ -192,6 +213,10 @@ Provide an honest rubric evaluation, 2-4 specific strengths, 2-4 high-leverage i
     improvements: normalizeList(
       parsed.improvements,
       "Add concrete engineering constraints and measurable results."
+    ),
+    grammarAndVocab: normalizeList(
+      parsed.grammarAndVocab,
+      "Replace vague phrasing with active engineering verbs (e.g., implemented, calibrated, reduced)."
     ),
     improvedRewrite:
       typeof parsed.improvedRewrite === "string" && parsed.improvedRewrite.trim()
