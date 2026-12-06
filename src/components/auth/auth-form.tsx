@@ -11,6 +11,7 @@ import {
   EyeOff,
   Info,
   Loader2,
+  MailCheck,
 } from "lucide-react";
 import { createClient } from "@/lib/supabase/client";
 import { isSupabaseConfigured } from "@/lib/supabase/config";
@@ -29,11 +30,26 @@ import {
 interface AuthFormProps {
   mode: "login" | "signup";
   defaultBranch?: string;
+  initialError?: string;
+  initialVerified?: boolean;
 }
 
 const GRADUATION_YEARS = ["2025", "2026", "2027", "2028", "2029", "2030"];
 
-export function AuthForm({ mode, defaultBranch }: AuthFormProps) {
+function formatInitialError(err?: string): string | null {
+  if (!err) return null;
+  if (err === "auth_callback_failed") {
+    return "Email verification link could not be completed. Try signing in or request a new verification email below.";
+  }
+  return err;
+}
+
+export function AuthForm({
+  mode,
+  defaultBranch,
+  initialError,
+  initialVerified,
+}: AuthFormProps) {
   const router = useRouter();
   const isSignup = mode === "signup";
   const supabaseReady = isSupabaseConfigured();
@@ -50,8 +66,51 @@ export function AuthForm({ mode, defaultBranch }: AuthFormProps) {
   const [showPassword, setShowPassword] = useState(false);
 
   const [isLoading, setIsLoading] = useState(false);
-  const [errorMessage, setErrorMessage] = useState<string | null>(null);
-  const [successMessage, setSuccessMessage] = useState<string | null>(null);
+  const [isResending, setIsResending] = useState(false);
+  const [showResend, setShowResend] = useState(false);
+  const [errorMessage, setErrorMessage] = useState<string | null>(
+    formatInitialError(initialError)
+  );
+  const [successMessage, setSuccessMessage] = useState<string | null>(
+    initialVerified
+      ? "Email verified successfully. You can now sign in."
+      : null
+  );
+
+  async function handleResendVerification() {
+    if (!email.trim()) {
+      setErrorMessage("Enter your email address above to resend verification.");
+      return;
+    }
+
+    const supabase = createClient();
+    if (!supabase) return;
+
+    setIsResending(true);
+    setErrorMessage(null);
+    try {
+      const { error } = await supabase.auth.resend({
+        type: "signup",
+        email: email.trim(),
+        options: {
+          emailRedirectTo: `${window.location.origin}/auth/callback`,
+        },
+      });
+
+      if (error) {
+        setErrorMessage(error.message);
+        return;
+      }
+
+      setSuccessMessage(
+        `Verification email re-sent to ${email.trim()}. Check your inbox and Spam/Promotions folder.`
+      );
+    } catch {
+      setErrorMessage("Unable to resend verification email right now.");
+    } finally {
+      setIsResending(false);
+    }
+  }
 
   async function handleSubmit(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -108,8 +167,21 @@ export function AuthForm({ mode, defaultBranch }: AuthFormProps) {
           return;
         }
 
+        if (
+          data.user &&
+          Array.isArray(data.user.identities) &&
+          data.user.identities.length === 0
+        ) {
+          setErrorMessage(
+            "An account with this email already exists. Try signing in or resend the verification email below."
+          );
+          setShowResend(true);
+          return;
+        }
+
+        setShowResend(true);
         setSuccessMessage(
-          "Account created. Please check your inbox to verify your email address before signing in."
+          `Verification link sent to ${email.trim()}. Open the link in this browser (also check Spam/Promotions), then sign in.`
         );
       } else {
         const { error } = await supabase.auth.signInWithPassword({
@@ -118,7 +190,14 @@ export function AuthForm({ mode, defaultBranch }: AuthFormProps) {
         });
 
         if (error) {
-          setErrorMessage(error.message);
+          if (error.message.toLowerCase().includes("email not confirmed")) {
+            setShowResend(true);
+            setErrorMessage(
+              "Your email is not verified yet. Check your inbox/Spam folder or click 'Resend verification email' below."
+            );
+          } else {
+            setErrorMessage(error.message);
+          }
           return;
         }
 
@@ -316,6 +395,29 @@ export function AuthForm({ mode, defaultBranch }: AuthFormProps) {
             </>
           )}
         </Button>
+
+        {showResend && (
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            className="w-full"
+            disabled={isResending}
+            onClick={handleResendVerification}
+          >
+            {isResending ? (
+              <>
+                <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                Sending verification email...
+              </>
+            ) : (
+              <>
+                <MailCheck className="h-3.5 w-3.5" />
+                Resend verification email
+              </>
+            )}
+          </Button>
+        )}
       </form>
 
       <div className="mt-6 border-t border-slate-100 pt-5 text-center text-sm text-slate-600">
