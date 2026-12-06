@@ -5,8 +5,10 @@ import { isGeminiConfigured } from "@/lib/gemini/client";
 import {
   computeRoadmapCompletion,
   generateCareerRoadmapWithGemini,
+  refineCareerRoadmapWithPrompt,
   type RoadmapFocusTrack,
   type RoadmapPhaseItem,
+  type RoadmapProjectBlueprint,
   type RoadmapSkillItem,
   type RoadmapTaskCategory,
   type SkillChecklistStatus,
@@ -124,6 +126,23 @@ export async function POST(request: Request) {
     }
     const branch = resolveBranch(rawBranch);
 
+    const generationMode =
+      body.generationMode === "prompt" ? "prompt" : "structured";
+    const customPrompt =
+      typeof body.customPrompt === "string"
+        ? body.customPrompt.trim().slice(0, 2000)
+        : "";
+
+    if (generationMode === "prompt" && customPrompt.length < 10) {
+      return NextResponse.json(
+        {
+          error:
+            "Please enter an AI roadmap prompt describing your goal, timeline, or target skills (at least 10 characters).",
+        },
+        { status: 400 }
+      );
+    }
+
     const targetRole =
       typeof body.targetRole === "string" && body.targetRole.trim()
         ? body.targetRole.trim().slice(0, 120)
@@ -182,7 +201,14 @@ export async function POST(request: Request) {
         weeklyHours,
         focusTrack,
         resumeContext: resumeContext || undefined,
+        generationMode,
+        customPrompt: customPrompt || undefined,
       });
+
+      const resolvedRole =
+        generationMode === "prompt" && generated.inferredTargetRole
+          ? generated.inferredTargetRole
+          : targetRole;
 
       const completionPercentage = computeRoadmapCompletion(
         generated.milestones,
@@ -195,7 +221,7 @@ export async function POST(request: Request) {
           user_id: user.id,
           title: generated.title,
           engineering_branch: branch.id,
-          target_role: targetRole,
+          target_role: resolvedRole,
           current_semester: currentSemester,
           graduation_year: graduationYear,
           weekly_hours: weeklyHours,
@@ -221,6 +247,106 @@ export async function POST(request: Request) {
     } catch (err) {
       const message =
         err instanceof Error ? err.message : "Failed to generate roadmap.";
+      return NextResponse.json({ error: message }, { status: 500 });
+    }
+  }
+
+  if (action === "refine_with_prompt") {
+    if (!isGeminiConfigured()) {
+      return NextResponse.json(
+        {
+          code: "GEMINI_NOT_CONFIGURED",
+          error: "GEMINI_API_KEY is not configured on the server.",
+        },
+        { status: 503 }
+      );
+    }
+
+    const roadmapId =
+      typeof body.roadmapId === "string" ? body.roadmapId.trim() : "";
+    const refinePrompt =
+      typeof body.refinePrompt === "string"
+        ? body.refinePrompt.trim().slice(0, 1500)
+        : "";
+
+    if (!roadmapId || refinePrompt.length < 5) {
+      return NextResponse.json(
+        { error: "Please enter a clear AI prompt (at least 5 characters) to update this roadmap." },
+        { status: 400 }
+      );
+    }
+
+    const { data: existing, error: fetchError } = await supabase
+      .from("career_roadmaps")
+      .select("*")
+      .eq("id", roadmapId)
+      .eq("user_id", user.id)
+      .single();
+
+    if (fetchError || !existing) {
+      return NextResponse.json(
+        { error: "Career roadmap not found." },
+        { status: 404 }
+      );
+    }
+
+    const branch = resolveBranch(existing.engineering_branch);
+
+    try {
+      const refined = await refineCareerRoadmapWithPrompt({
+        branchName: branch.name,
+        branchCode: branch.code,
+        coreSubjects: branch.coreSubjects,
+        toolsAndStandards: branch.toolsAndStandards,
+        targetRole: existing.target_role,
+        currentSemester: existing.current_semester,
+        weeklyHours: existing.weekly_hours,
+        existingTitle: existing.title,
+        existingSummary: existing.ai_summary ?? "",
+        existingMilestones: Array.isArray(existing.milestones)
+          ? (existing.milestones as RoadmapPhaseItem[])
+          : [],
+        existingSkills: Array.isArray(existing.skill_checklist)
+          ? (existing.skill_checklist as RoadmapSkillItem[])
+          : [],
+        existingProjects: Array.isArray(existing.project_ideas)
+          ? (existing.project_ideas as RoadmapProjectBlueprint[])
+          : [],
+        refinePrompt,
+      });
+
+      const completionPercentage = computeRoadmapCompletion(
+        refined.milestones,
+        refined.skillChecklist
+      );
+
+      const { data: updated, error: updateError } = await supabase
+        .from("career_roadmaps")
+        .update({
+          title: refined.title,
+          ai_summary: refined.aiSummary,
+          milestones: refined.milestones,
+          skill_checklist: refined.skillChecklist,
+          project_ideas: refined.projectIdeas,
+          completion_percentage: completionPercentage,
+          model_used: refined.modelUsed,
+        })
+        .eq("id", existing.id)
+        .eq("user_id", user.id)
+        .select("*")
+        .single();
+
+      if (updateError || !updated) {
+        return NextResponse.json(
+          { error: "Failed to save refined roadmap." },
+          { status: 500 }
+        );
+      }
+
+      return NextResponse.json({ roadmap: updated });
+    } catch (err) {
+      const message =
+        err instanceof Error ? err.message : "Failed to update roadmap with prompt.";
       return NextResponse.json({ error: message }, { status: 500 });
     }
   }

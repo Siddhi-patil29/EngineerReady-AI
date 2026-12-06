@@ -14,11 +14,14 @@ import {
   FileText,
   Info,
   Layers,
+  Loader2,
   Map as MapIcon,
+  MessageSquarePlus,
   Plus,
   Sparkles,
   Target,
   Trash2,
+  Wand2,
 } from "lucide-react";
 import { resolveBranch } from "@/data/branches";
 import { BranchSelect } from "@/components/shared/branch-select";
@@ -77,6 +80,41 @@ interface CareerRoadmapClientProps {
   initialRoadmaps: CareerRoadmapRecord[];
   savedResumes: SavedResumeSummary[];
 }
+
+const PROMPT_TEMPLATES: { label: string; prompt: string }[] = [
+  {
+    label: "Product Backend SDE (16 wks)",
+    prompt:
+      "Build a 16-week placement roadmap to crack product SDE-1 / backend roles focusing on DSA in Java/C++, SQL/PostgreSQL, REST + Redis caching, and 2 deployable backend projects alongside Semester 6.",
+  },
+  {
+    label: "Embedded & Robotics (ROS2)",
+    prompt:
+      "Design a hands-on roadmap for Embedded Systems, STM32/ESP32 firmware, C/C++, RTOS, and ROS2 autonomous robotics projects to land core robotics or IoT engineering roles.",
+  },
+  {
+    label: "VLSI & RTL Design (ENTC)",
+    prompt:
+      "Create a 6-month VLSI front-end roadmap covering Digital Electronics, Verilog/SystemVerilog, static timing analysis, AMBA protocols, and FPGA/ASIC simulation projects for semiconductor drives.",
+  },
+  {
+    label: "Core Mechanical + GATE",
+    prompt:
+      "Plan a semester-by-semester track balancing GATE Mechanical (Thermodynamics, SOM, Fluid Mechanics) with SolidWorks/ANSYS FEA portfolio projects for PSU and core manufacturing placements.",
+  },
+  {
+    label: "AI / Data Engineer",
+    prompt:
+      "Generate a practical AI & Data Engineering roadmap covering Python, SQL optimization, PyTorch/RAG pipelines, Docker deployment, and end-to-end MLOps projects with 12 hrs/week.",
+  },
+];
+
+const REFINE_QUICK_PROMPTS = [
+  "Add a System Design & scalability module",
+  "Make weekly tasks more hands-on project focused",
+  "Include 2 cloud & Docker deployment milestones",
+  "Add GATE / core fundamentals revision tasks",
+];
 
 const FOCUS_TRACKS: {
   id: RoadmapFocusTrack;
@@ -156,6 +194,12 @@ export function CareerRoadmapClient({
   const [selectedResumeId, setSelectedResumeId] = useState<string>(
     savedResumes[0]?.id ?? "none"
   );
+  const [generationMode, setGenerationMode] = useState<"prompt" | "structured">(
+    "prompt"
+  );
+  const [customPrompt, setCustomPrompt] = useState("");
+  const [refinePrompt, setRefinePrompt] = useState("");
+  const [showRefineBox, setShowRefineBox] = useState(false);
 
   const [roadmaps, setRoadmaps] =
     useState<CareerRoadmapRecord[]>(initialRoadmaps);
@@ -171,6 +215,7 @@ export function CareerRoadmapClient({
   const [newTaskTarget, setNewTaskTarget] = useState("3 hrs/wk");
 
   const [isGenerating, setIsGenerating] = useState(false);
+  const [isRefining, setIsRefining] = useState(false);
   const [isUpdating, setIsUpdating] = useState(false);
   const [deletingId, setDeletingId] = useState<string | null>(null);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
@@ -188,6 +233,13 @@ export function CareerRoadmapClient({
   async function handleGenerateRoadmap(e: React.FormEvent) {
     e.preventDefault();
     setErrorMessage(null);
+    if (generationMode === "prompt" && customPrompt.trim().length < 10) {
+      setErrorMessage(
+        "Please write an AI prompt describing your goal, skills, or timeline (at least 10 characters), or pick one of the starter prompts."
+      );
+      return;
+    }
+
     setIsGenerating(true);
 
     try {
@@ -196,6 +248,8 @@ export function CareerRoadmapClient({
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           action: "generate",
+          generationMode,
+          customPrompt: customPrompt.trim() || undefined,
           engineeringBranch: branchId,
           targetRole: targetRole.trim() || "Graduate Engineer",
           currentSemester: Number(currentSemester),
@@ -222,6 +276,52 @@ export function CareerRoadmapClient({
       setErrorMessage("Network error while generating Career Roadmap.");
     } finally {
       setIsGenerating(false);
+    }
+  }
+
+  async function handleRefineRoadmap(e: React.FormEvent) {
+    e.preventDefault();
+    if (!activeRoadmap || isRefining) return;
+    const trimmed = refinePrompt.trim();
+    if (trimmed.length < 5) {
+      setErrorMessage(
+        "Please enter an AI instruction (at least 5 characters) to update this roadmap."
+      );
+      return;
+    }
+
+    setErrorMessage(null);
+    setIsRefining(true);
+    try {
+      const res = await fetch("/api/career-roadmap", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          action: "refine_with_prompt",
+          roadmapId: activeRoadmap.id,
+          refinePrompt: trimmed,
+        }),
+      });
+      const data = (await res.json()) as {
+        roadmap?: CareerRoadmapRecord;
+        error?: string;
+      };
+      if (!res.ok || !data.roadmap) {
+        setErrorMessage(
+          data.error || "Failed to update roadmap with your AI prompt."
+        );
+        return;
+      }
+      setActiveRoadmap(data.roadmap);
+      setRoadmaps((prev) =>
+        prev.map((r) => (r.id === data.roadmap!.id ? data.roadmap! : r))
+      );
+      setRefinePrompt("");
+      setShowRefineBox(false);
+    } catch {
+      setErrorMessage("Network error while updating roadmap with AI prompt.");
+    } finally {
+      setIsRefining(false);
     }
   }
 
@@ -454,159 +554,314 @@ export function CareerRoadmapClient({
       {showBuilder || !activeRoadmap ? (
         <Card>
           <CardHeader>
-            <CardTitle className="flex items-center gap-2 text-lg">
-              <MapIcon className="h-5 w-5 text-electric-500" />
-              Design Semester-by-Semester Roadmap
-            </CardTitle>
-            <CardDescription>
-              Configure your engineering semester, weekly availability, target
-              role, and optional saved resume to build a milestone plan.
-            </CardDescription>
+            <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+              <div>
+                <CardTitle className="flex items-center gap-2 text-lg">
+                  <MapIcon className="h-5 w-5 text-electric-500" />
+                  Generate Career Roadmap with AI
+                </CardTitle>
+                <CardDescription className="mt-1">
+                  Write a natural-language prompt describing your goal or configure
+                  structured semester settings — synced with your resume.
+                </CardDescription>
+              </div>
+
+              <div className="inline-flex rounded-xl bg-slate-100 p-1 shrink-0">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setGenerationMode("prompt");
+                    setErrorMessage(null);
+                  }}
+                  className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-semibold transition-all cursor-pointer ${
+                    generationMode === "prompt"
+                      ? "bg-white text-navy-900 shadow-xs"
+                      : "text-slate-600 hover:text-navy-900"
+                  }`}
+                >
+                  <Wand2 className="h-3.5 w-3.5 text-electric-500" />
+                  AI Prompt Mode
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setGenerationMode("structured");
+                    setErrorMessage(null);
+                  }}
+                  className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-semibold transition-all cursor-pointer ${
+                    generationMode === "structured"
+                      ? "bg-white text-navy-900 shadow-xs"
+                      : "text-slate-600 hover:text-navy-900"
+                  }`}
+                >
+                  <Layers className="h-3.5 w-3.5 text-electric-500" />
+                  Structured Setup
+                </button>
+              </div>
+            </div>
           </CardHeader>
           <CardContent>
             <form onSubmit={handleGenerateRoadmap} className="space-y-5">
-              <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-                <div className="space-y-1.5">
-                  <Label htmlFor="rm-branch">Engineering Branch</Label>
-                  <BranchSelect
-                    id="rm-branch"
-                    value={branchId}
-                    onValueChange={handleBranchChange}
-                  />
-                </div>
-
-                <div className="space-y-1.5">
-                  <Label htmlFor="rm-sem">Current Semester</Label>
-                  <Select
-                    value={currentSemester}
-                    onValueChange={setCurrentSemester}
-                  >
-                    <SelectTrigger id="rm-sem">
-                      <SelectValue />
-                    </SelectTrigger>
-                    <SelectContent>
-                      {[1, 2, 3, 4, 5, 6, 7, 8].map((s) => (
-                        <SelectItem key={s} value={String(s)}>
-                          Semester {s}
-                        </SelectItem>
-                      ))}
-                    </SelectContent>
-                  </Select>
-                </div>
-
-                <div className="space-y-1.5">
-                  <Label htmlFor="rm-grad">Graduation Year</Label>
-                  <Input
-                    id="rm-grad"
-                    type="number"
-                    min={2020}
-                    max={2040}
-                    value={graduationYear}
-                    onChange={(e) => setGraduationYear(e.target.value)}
-                  />
-                </div>
-
-                <div className="space-y-1.5">
-                  <Label htmlFor="rm-hours">Study Hours / Week</Label>
-                  <Input
-                    id="rm-hours"
-                    type="number"
-                    min={3}
-                    max={50}
-                    value={weeklyHours}
-                    onChange={(e) => setWeeklyHours(e.target.value)}
-                  />
-                </div>
-              </div>
-
-              <div className="grid gap-4 sm:grid-cols-2">
-                <div className="space-y-1.5">
-                  <Label htmlFor="rm-role">Target Engineering Role</Label>
-                  <Input
-                    id="rm-role"
-                    value={targetRole}
-                    onChange={(e) => setTargetRole(e.target.value)}
-                    placeholder={activeBranch.targetRoles[0]}
-                  />
-                  <div className="flex flex-wrap gap-1.5 pt-1">
-                    {activeBranch.targetRoles.map((role) => (
-                      <button
-                        key={role}
-                        type="button"
-                        onClick={() => setTargetRole(role)}
-                        className="rounded-full border border-slate-200 bg-slate-50 px-2.5 py-0.5 text-[11px] font-medium text-slate-600 hover:border-electric-500 hover:text-navy-900"
-                      >
-                        {role}
-                      </button>
-                    ))}
-                  </div>
-                </div>
-
-                <div className="space-y-1.5">
-                  <Label htmlFor="rm-resume" className="flex items-center gap-1.5">
-                    <FileText className="h-3.5 w-3.5 text-electric-500" />
-                    Sync with Saved Resume (Optional)
-                  </Label>
-                  {savedResumes.length > 0 ? (
-                    <Select
-                      value={selectedResumeId}
-                      onValueChange={setSelectedResumeId}
-                    >
-                      <SelectTrigger id="rm-resume">
-                        <SelectValue placeholder="Choose resume" />
-                      </SelectTrigger>
-                      <SelectContent>
-                        <SelectItem value="none">
-                          Do not sync with resume
-                        </SelectItem>
-                        {savedResumes.map((r) => (
-                          <SelectItem key={r.id} value={r.id}>
-                            Bridge gaps in: {r.title}
-                          </SelectItem>
-                        ))}
-                      </SelectContent>
-                    </Select>
-                  ) : (
-                    <div className="flex h-10 items-center justify-between rounded-lg border border-dashed border-slate-200 bg-slate-50 px-3 text-xs text-slate-500">
-                      <span>No saved CV yet</span>
-                      <Link
-                        href="/dashboard/resume-builder"
-                        className="font-semibold text-electric-500 hover:underline"
-                      >
-                        Build CV →
-                      </Link>
+              {generationMode === "prompt" ? (
+                <>
+                  <div className="space-y-2">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <Label htmlFor="rm-ai-prompt" className="text-sm font-semibold text-navy-900">
+                        Your Career Goal / Roadmap Prompt
+                      </Label>
+                      <span className="font-mono text-[11px] text-slate-400">
+                        {customPrompt.length}/2000 chars
+                      </span>
                     </div>
-                  )}
-                </div>
-              </div>
+                    <textarea
+                      id="rm-ai-prompt"
+                      rows={4}
+                      maxLength={2000}
+                      value={customPrompt}
+                      onChange={(e) => setCustomPrompt(e.target.value)}
+                      placeholder="Example: Build a 5-month AI & Robotics placement roadmap starting from Semester 6 with ROS2, Python, Computer Vision projects, and core interview prep in 14 hours/week..."
+                      className="w-full rounded-xl border border-slate-200 bg-white px-3.5 py-2.5 text-sm text-navy-900 placeholder:text-slate-400 focus:border-electric-500 focus:outline-none focus:ring-2 focus:ring-electric-500/20"
+                    />
+                    <div className="space-y-1.5 pt-1">
+                      <p className="text-[11px] font-semibold uppercase tracking-wider text-slate-500">
+                        Quick Prompt Starters (click to autofill)
+                      </p>
+                      <div className="flex flex-wrap gap-1.5">
+                        {PROMPT_TEMPLATES.map((tpl) => (
+                          <button
+                            key={tpl.label}
+                            type="button"
+                            onClick={() => setCustomPrompt(tpl.prompt)}
+                            className="rounded-full border border-blue-200 bg-electric-50/70 px-3 py-1 text-[11px] font-medium text-blue-700 hover:bg-electric-500 hover:text-white transition-colors cursor-pointer"
+                          >
+                            + {tpl.label}
+                          </button>
+                        ))}
+                      </div>
+                    </div>
+                  </div>
 
-              <div className="space-y-2">
-                <Label>Preparation Track</Label>
-                <div className="grid gap-2.5 sm:grid-cols-2 lg:grid-cols-4">
-                  {FOCUS_TRACKS.map((tr) => {
-                    const selected = focusTrack === tr.id;
-                    return (
-                      <button
-                        key={tr.id}
-                        type="button"
-                        onClick={() => setFocusTrack(tr.id)}
-                        className={`rounded-xl border p-3 text-left transition-all cursor-pointer ${
-                          selected
-                            ? "border-electric-500 bg-electric-50/70 ring-1 ring-electric-500"
-                            : "border-slate-200 bg-white hover:border-slate-300"
-                        }`}
+                  <div className="grid gap-4 sm:grid-cols-3">
+                    <div className="space-y-1.5">
+                      <Label htmlFor="rm-branch-prompt">Engineering Branch</Label>
+                      <BranchSelect
+                        id="rm-branch-prompt"
+                        value={branchId}
+                        onValueChange={handleBranchChange}
+                      />
+                    </div>
+
+                    <div className="space-y-1.5">
+                      <Label htmlFor="rm-hours-prompt">Study Hours / Week</Label>
+                      <Input
+                        id="rm-hours-prompt"
+                        type="number"
+                        min={3}
+                        max={50}
+                        value={weeklyHours}
+                        onChange={(e) => setWeeklyHours(e.target.value)}
+                      />
+                    </div>
+
+                    <div className="space-y-1.5">
+                      <Label htmlFor="rm-resume-prompt" className="flex items-center gap-1.5">
+                        <FileText className="h-3.5 w-3.5 text-electric-500" />
+                        Saved Resume Context
+                      </Label>
+                      {savedResumes.length > 0 ? (
+                        <Select
+                          value={selectedResumeId}
+                          onValueChange={setSelectedResumeId}
+                        >
+                          <SelectTrigger id="rm-resume-prompt">
+                            <SelectValue placeholder="Choose resume" />
+                          </SelectTrigger>
+                          <SelectContent>
+                            <SelectItem value="none">
+                              Do not sync with resume
+                            </SelectItem>
+                            {savedResumes.map((r) => (
+                              <SelectItem key={r.id} value={r.id}>
+                                Bridge gaps in: {r.title}
+                              </SelectItem>
+                            ))}
+                          </SelectContent>
+                        </Select>
+                      ) : (
+                        <div className="flex h-10 items-center justify-between rounded-lg border border-dashed border-slate-200 bg-slate-50 px-3 text-xs text-slate-500">
+                          <span>No saved CV yet</span>
+                          <Link
+                            href="/dashboard/resume-builder"
+                            className="font-semibold text-electric-500 hover:underline"
+                          >
+                            Build CV →
+                          </Link>
+                        </div>
+                      )}
+                    </div>
+                  </div>
+                </>
+              ) : (
+                <>
+                  <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+                    <div className="space-y-1.5">
+                      <Label htmlFor="rm-branch">Engineering Branch</Label>
+                      <BranchSelect
+                        id="rm-branch"
+                        value={branchId}
+                        onValueChange={handleBranchChange}
+                      />
+                    </div>
+
+                    <div className="space-y-1.5">
+                      <Label htmlFor="rm-sem">Current Semester</Label>
+                      <Select
+                        value={currentSemester}
+                        onValueChange={setCurrentSemester}
                       >
-                        <p className="text-xs font-bold text-navy-900">
-                          {tr.label}
-                        </p>
-                        <p className="mt-1 text-[11px] text-slate-500 leading-relaxed">
-                          {tr.description}
-                        </p>
-                      </button>
-                    );
-                  })}
-                </div>
-              </div>
+                        <SelectTrigger id="rm-sem">
+                          <SelectValue />
+                        </SelectTrigger>
+                        <SelectContent>
+                          {[1, 2, 3, 4, 5, 6, 7, 8].map((s) => (
+                            <SelectItem key={s} value={String(s)}>
+                              Semester {s}
+                            </SelectItem>
+                          ))}
+                        </SelectContent>
+                      </Select>
+                    </div>
+
+                    <div className="space-y-1.5">
+                      <Label htmlFor="rm-grad">Graduation Year</Label>
+                      <Input
+                        id="rm-grad"
+                        type="number"
+                        min={2020}
+                        max={2040}
+                        value={graduationYear}
+                        onChange={(e) => setGraduationYear(e.target.value)}
+                      />
+                    </div>
+
+                    <div className="space-y-1.5">
+                      <Label htmlFor="rm-hours">Study Hours / Week</Label>
+                      <Input
+                        id="rm-hours"
+                        type="number"
+                        min={3}
+                        max={50}
+                        value={weeklyHours}
+                        onChange={(e) => setWeeklyHours(e.target.value)}
+                      />
+                    </div>
+                  </div>
+
+                  <div className="grid gap-4 sm:grid-cols-2">
+                    <div className="space-y-1.5">
+                      <Label htmlFor="rm-role">Target Engineering Role</Label>
+                      <Input
+                        id="rm-role"
+                        value={targetRole}
+                        onChange={(e) => setTargetRole(e.target.value)}
+                        placeholder={activeBranch.targetRoles[0]}
+                      />
+                      <div className="flex flex-wrap gap-1.5 pt-1">
+                        {activeBranch.targetRoles.map((role) => (
+                          <button
+                            key={role}
+                            type="button"
+                            onClick={() => setTargetRole(role)}
+                            className="rounded-full border border-slate-200 bg-slate-50 px-2.5 py-0.5 text-[11px] font-medium text-slate-600 hover:border-electric-500 hover:text-navy-900"
+                          >
+                            {role}
+                          </button>
+                        ))}
+                      </div>
+                    </div>
+
+                    <div className="space-y-1.5">
+                      <Label htmlFor="rm-resume" className="flex items-center gap-1.5">
+                        <FileText className="h-3.5 w-3.5 text-electric-500" />
+                        Sync with Saved Resume (Optional)
+                      </Label>
+                      {savedResumes.length > 0 ? (
+                        <Select
+                          value={selectedResumeId}
+                          onValueChange={setSelectedResumeId}
+                        >
+                          <SelectTrigger id="rm-resume">
+                            <SelectValue placeholder="Choose resume" />
+                          </SelectTrigger>
+                          <SelectContent>
+                            <SelectItem value="none">
+                              Do not sync with resume
+                            </SelectItem>
+                            {savedResumes.map((r) => (
+                              <SelectItem key={r.id} value={r.id}>
+                                Bridge gaps in: {r.title}
+                              </SelectItem>
+                            ))}
+                          </SelectContent>
+                        </Select>
+                      ) : (
+                        <div className="flex h-10 items-center justify-between rounded-lg border border-dashed border-slate-200 bg-slate-50 px-3 text-xs text-slate-500">
+                          <span>No saved CV yet</span>
+                          <Link
+                            href="/dashboard/resume-builder"
+                            className="font-semibold text-electric-500 hover:underline"
+                          >
+                            Build CV →
+                          </Link>
+                        </div>
+                      )}
+                    </div>
+                  </div>
+
+                  <div className="space-y-2">
+                    <Label>Preparation Track</Label>
+                    <div className="grid gap-2.5 sm:grid-cols-2 lg:grid-cols-4">
+                      {FOCUS_TRACKS.map((tr) => {
+                        const selected = focusTrack === tr.id;
+                        return (
+                          <button
+                            key={tr.id}
+                            type="button"
+                            onClick={() => setFocusTrack(tr.id)}
+                            className={`rounded-xl border p-3 text-left transition-all cursor-pointer ${
+                              selected
+                                ? "border-electric-500 bg-electric-50/70 ring-1 ring-electric-500"
+                                : "border-slate-200 bg-white hover:border-slate-300"
+                            }`}
+                          >
+                            <p className="text-xs font-bold text-navy-900">
+                              {tr.label}
+                            </p>
+                            <p className="mt-1 text-[11px] text-slate-500 leading-relaxed">
+                              {tr.description}
+                            </p>
+                          </button>
+                        );
+                      })}
+                    </div>
+                  </div>
+
+                  <div className="space-y-1.5">
+                    <Label htmlFor="rm-structured-notes">
+                      Additional AI Prompt / Custom Constraints (Optional)
+                    </Label>
+                    <textarea
+                      id="rm-structured-notes"
+                      rows={2}
+                      maxLength={2000}
+                      value={customPrompt}
+                      onChange={(e) => setCustomPrompt(e.target.value)}
+                      placeholder="Optional: Mention specific companies, languages, exams (GATE/GRE), or topics to prioritize or skip..."
+                      className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs text-navy-900 placeholder:text-slate-400 focus:border-electric-500 focus:outline-none focus:ring-2 focus:ring-electric-500/20"
+                    />
+                  </div>
+                </>
+              )}
 
               {errorMessage && (
                 <div className="rounded-lg border border-rose-200 bg-rose-50 px-3.5 py-2.5 text-xs font-medium text-rose-800">
@@ -621,17 +876,26 @@ export function CareerRoadmapClient({
                   !user.isAuthenticated || !geminiConfigured || isGenerating
                 }
               >
-                <Sparkles className="h-4 w-4" />
-                {isGenerating
-                  ? "Generating Personalized Roadmap..."
-                  : "Generate Semester Roadmap"}
+                {isGenerating ? (
+                  <>
+                    <Loader2 className="h-4 w-4 animate-spin" />
+                    Generating Personalized Roadmap...
+                  </>
+                ) : (
+                  <>
+                    <Sparkles className="h-4 w-4" />
+                    {generationMode === "prompt"
+                      ? "Generate Roadmap from AI Prompt"
+                      : "Generate Semester Roadmap"}
+                  </>
+                )}
               </Button>
             </form>
           </CardContent>
         </Card>
       ) : (
         <div className="space-y-6">
-          {/* Progress Overview Banner */}
+          {/* Progress Overview Banner + AI Prompt Refiner */}
           <Card className="border-navy-900/10 bg-white">
             <CardContent className="pt-6 space-y-4">
               <div className="flex flex-col gap-4 md:flex-row md:items-center md:justify-between">
@@ -655,6 +919,22 @@ export function CareerRoadmapClient({
                   <p className="text-xs leading-relaxed text-slate-600 max-w-3xl">
                     {activeRoadmap.ai_summary}
                   </p>
+                  <div className="pt-2">
+                    <Button
+                      type="button"
+                      variant="outline"
+                      size="sm"
+                      onClick={() => {
+                        setShowRefineBox((prev) => !prev);
+                        setErrorMessage(null);
+                      }}
+                    >
+                      <MessageSquarePlus className="h-3.5 w-3.5 text-electric-500" />
+                      {showRefineBox
+                        ? "Close AI Prompt Editor"
+                        : "Refine Roadmap with AI Prompt"}
+                    </Button>
+                  </div>
                 </div>
 
                 <div className="min-w-48 rounded-xl border border-slate-200 bg-slate-50/80 p-3.5 space-y-2">
@@ -670,6 +950,69 @@ export function CareerRoadmapClient({
                   </p>
                 </div>
               </div>
+
+              {showRefineBox && (
+                <form
+                  onSubmit={handleRefineRoadmap}
+                  className="rounded-xl border border-blue-200 bg-electric-50/50 p-4 space-y-3"
+                >
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <Label
+                      htmlFor="rm-refine-prompt"
+                      className="text-xs font-bold text-navy-900 flex items-center gap-1.5"
+                    >
+                      <Wand2 className="h-3.5 w-3.5 text-electric-500" />
+                      Ask AI to Update This Roadmap (Completed progress is preserved)
+                    </Label>
+                  </div>
+                  <div className="flex flex-col sm:flex-row gap-2">
+                    <Input
+                      id="rm-refine-prompt"
+                      value={refinePrompt}
+                      onChange={(e) => setRefinePrompt(e.target.value)}
+                      placeholder="e.g. Add a 4-week Kubernetes & AWS project phase, or shift Phase 2 toward VLSI verification..."
+                      className="bg-white text-xs"
+                    />
+                    <Button
+                      type="submit"
+                      variant="electric"
+                      size="sm"
+                      disabled={!geminiConfigured || isRefining}
+                      className="shrink-0"
+                    >
+                      {isRefining ? (
+                        <>
+                          <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                          Updating...
+                        </>
+                      ) : (
+                        <>
+                          <Sparkles className="h-3.5 w-3.5" />
+                          Apply Prompt
+                        </>
+                      )}
+                    </Button>
+                  </div>
+                  <div className="flex flex-wrap gap-1.5">
+                    {REFINE_QUICK_PROMPTS.map((q) => (
+                      <button
+                        key={q}
+                        type="button"
+                        onClick={() => setRefinePrompt(q)}
+                        className="rounded-full border border-slate-200 bg-white px-2.5 py-0.5 text-[11px] font-medium text-slate-600 hover:border-electric-500 hover:text-navy-900 cursor-pointer"
+                      >
+                        {q}
+                      </button>
+                    ))}
+                  </div>
+                </form>
+              )}
+
+              {errorMessage && (
+                <div className="rounded-lg border border-rose-200 bg-rose-50 px-3.5 py-2.5 text-xs font-medium text-rose-800">
+                  {errorMessage}
+                </div>
+              )}
             </CardContent>
           </Card>
 
