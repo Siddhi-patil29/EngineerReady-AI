@@ -23,7 +23,7 @@ import type {
   InterviewType,
 } from "@/lib/gemini/interview";
 import type { DashboardUserSummary } from "@/components/dashboard/topbar";
-import { VoiceDictationButton } from "@/components/shared/voice-dictation-button";
+import { VideoInterviewStage } from "@/components/interview/video-interview-stage";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import {
@@ -35,7 +35,6 @@ import {
 } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { Progress } from "@/components/ui/progress";
 import {
   Select,
   SelectContent,
@@ -628,54 +627,38 @@ export function MockInterviewClient({
               </Card>
             </div>
           ) : (
-            /* Active In-Progress Interview Room */
-            <div className="space-y-6">
+            /* Active In-Progress Video Meeting Interview Room */
+            <div className="space-y-5">
+              {currentTurn && (
+                <VideoInterviewStage
+                  candidateName={user.fullName}
+                  branchId={activeInterview.engineering_branch}
+                  targetRole={activeInterview.target_role}
+                  currentTurn={currentTurn}
+                  questionNumber={activeInterview.transcript.length}
+                  totalQuestions={activeInterview.total_questions}
+                  isSubmitting={isSubmittingAnswer}
+                  canUseVoice={user.isAuthenticated && geminiConfigured}
+                  onTranscript={(text) =>
+                    setAnswerText((prev) =>
+                      prev.trim() ? `${prev.trim()} ${text}` : text
+                    )
+                  }
+                  onDictationError={setDictationError}
+                />
+              )}
+
               <Card>
-                <CardHeader>
-                  <div className="flex flex-wrap items-center justify-between gap-2 mb-2">
-                    <Badge variant="electric" className="font-mono">
-                      Question {activeInterview.transcript.length} of{" "}
-                      {activeInterview.total_questions}
-                    </Badge>
-                    <span className="text-xs font-medium text-slate-500">
-                      {activeInterview.target_role} •{" "}
-                      {ROUND_LABELS[activeInterview.interview_type]}
-                    </span>
-                  </div>
-                  <Progress
-                    value={
-                      (answeredTurns.length / activeInterview.total_questions) *
-                      100
-                    }
-                  />
-                </CardHeader>
-
-                <CardContent className="space-y-5">
-                  {currentTurn && (
-                    <div className="rounded-xl border border-navy-800/15 bg-navy-900 p-5 text-white space-y-2">
-                      <p className="font-mono text-[11px] uppercase tracking-wider text-electric-400">
-                        Topic: {currentTurn.topic}
-                      </p>
-                      <p className="text-base font-semibold leading-relaxed">
-                        {currentTurn.question}
-                      </p>
-                    </div>
-                  )}
-
+                <CardContent className="pt-6 space-y-4">
                   <form onSubmit={handleSubmitAnswer} className="space-y-3">
                     <div className="flex items-center justify-between gap-2">
-                      <Label htmlFor="interview-answer">Your Answer</Label>
-                      <VoiceDictationButton
-                        branchId={activeInterview.engineering_branch}
-                        enabled={user.isAuthenticated && geminiConfigured}
-                        disabled={isSubmittingAnswer}
-                        onTranscript={(text) =>
-                          setAnswerText((prev) =>
-                            prev.trim() ? `${prev.trim()} ${text}` : text
-                          )
-                        }
-                        onError={setDictationError}
-                      />
+                      <Label htmlFor="interview-answer">
+                        Your Spoken / Typed Answer
+                      </Label>
+                      <span className="text-xs text-slate-500">
+                        Use <strong>Dictate</strong> in the video bar above or
+                        type below
+                      </span>
                     </div>
 
                     {dictationError && (
@@ -690,8 +673,8 @@ export function MockInterviewClient({
 
                     <textarea
                       id="interview-answer"
-                      rows={6}
-                      placeholder="Explain your reasoning clearly with technical terms, tradeoffs, and concrete verification..."
+                      rows={5}
+                      placeholder="Deliver your answer clearly with technical terms, tradeoffs, and concrete verification..."
                       value={answerText}
                       onChange={(e) => setAnswerText(e.target.value)}
                       className="w-full rounded-xl border border-slate-200 bg-white p-3.5 text-sm leading-relaxed text-navy-900 placeholder:text-slate-400 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-electric-500/25 focus-visible:border-electric-500"
