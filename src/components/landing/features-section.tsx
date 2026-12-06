@@ -3,7 +3,11 @@
 import { useState } from "react";
 import Link from "next/link";
 import { ArrowRight, ArrowUpRight, CheckCircle2, Play } from "lucide-react";
-import { PLATFORM_MODULES, type PlatformModule } from "@/data/modules";
+import {
+  MODULE_STATUS_LABELS,
+  PLATFORM_MODULES,
+  type PlatformModule,
+} from "@/data/modules";
 import { ModuleIcon } from "@/components/shared/module-icon";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -125,10 +129,16 @@ export function FeaturesSection() {
                     <ModuleIcon name={mod.iconName} className="h-5 w-5" />
                   </div>
                   <Badge
-                    variant={mod.status === "live" ? "success" : "secondary"}
+                    variant={
+                      mod.status === "available"
+                        ? "success"
+                        : mod.status === "beta"
+                          ? "electric"
+                          : "secondary"
+                    }
                     className="text-[11px] font-mono"
                   >
-                    {mod.phaseLabel}
+                    {MODULE_STATUS_LABELS[mod.status]}
                   </Badge>
                 </div>
 
@@ -156,7 +166,11 @@ export function FeaturesSection() {
                   ))}
                 </ul>
                 <span className="inline-flex items-center gap-1 text-xs font-semibold text-navy-900 group-hover:text-electric-500">
-                  {mod.status === "live" ? "Open live module" : "View module roadmap"}
+                  {mod.status === "coming_soon"
+                    ? "Preview module scope"
+                    : mod.status === "beta"
+                      ? "Try beta module"
+                      : "Open module"}
                   <ArrowUpRight className="h-3.5 w-3.5 transition-transform group-hover:translate-x-0.5 group-hover:-translate-y-0.5" />
                 </span>
               </div>

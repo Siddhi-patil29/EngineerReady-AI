@@ -739,7 +739,7 @@ export function ResumeBuilderClient({
         <div className="space-y-1.5">
           <div className="flex flex-wrap items-center gap-2">
             <Badge variant="electric" className="font-mono">
-              Module 03 • Phase 4
+              Module 03 • Beta
             </Badge>
             <Badge variant={geminiConfigured ? "success" : "warning"}>
               {geminiConfigured ? "ATS AI Auditor Ready" : "Gemini Key Needed"}

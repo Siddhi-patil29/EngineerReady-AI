@@ -283,8 +283,8 @@ export function MockInterviewClient({
       <div className="flex flex-col gap-4 rounded-2xl border border-slate-200 bg-white p-6 shadow-2xs sm:flex-row sm:items-center sm:justify-between">
         <div className="space-y-1.5">
           <div className="flex flex-wrap items-center gap-2">
-            <Badge variant="electric" className="font-mono">
-              Module 02 • Phase 3
+            <Badge variant="success" className="font-mono">
+              Module 02 • Available
             </Badge>
             <Badge variant={geminiConfigured ? "success" : "warning"}>
               {geminiConfigured ? "Gemini Interviewer Ready" : "Gemini Key Needed"}

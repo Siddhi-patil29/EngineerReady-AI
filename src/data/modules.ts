@@ -1,4 +1,10 @@
-export type ModuleStatus = "live" | "planned";
+export type ModuleStatus = "available" | "beta" | "coming_soon";
+
+export const MODULE_STATUS_LABELS: Record<ModuleStatus, string> = {
+  available: "Available",
+  beta: "Beta",
+  coming_soon: "Coming Soon",
+};
 
 export interface PlatformModule {
   slug: string;
@@ -32,11 +38,11 @@ export const PLATFORM_MODULES: PlatformModule[] = [
       "Refine technical articulation, executive clarity, filler-word control, and structured engineering explanations.",
     highlights: [
       "Structured STAR & technical explanation drills",
-      "Clarity, pacing, and tone diagnostics",
-      "Branch-specific project pitch practice",
+      "Clarity, pacing, and filler-word diagnostics",
+      "Branch-specific & resume-grounded project pitches",
     ],
-    phaseLabel: "Phase 2 • Live",
-    status: "live",
+    phaseLabel: "Beta",
+    status: "beta",
     iconName: "Mic",
   },
   {
@@ -52,8 +58,8 @@ export const PLATFORM_MODULES: PlatformModule[] = [
       "Adaptive follow-up probing on answers",
       "Rubric-based feedback & improvement notes",
     ],
-    phaseLabel: "Phase 3 • Live",
-    status: "live",
+    phaseLabel: "Available",
+    status: "available",
     iconName: "Video",
   },
   {
@@ -65,12 +71,12 @@ export const PLATFORM_MODULES: PlatformModule[] = [
     description:
       "ATS-verified engineering resumes highlighting projects, lab work, CAD/code impact, and quantified outcomes.",
     highlights: [
-      "Engineering-focused ATS formatting & scoring",
+      "8 engineering CV templates & ATS verification",
       "Impact bullet refinement for projects & internships",
-      "Role-tailored CV versioning",
+      "Old resume PDF/DOCX import & scoring",
     ],
-    phaseLabel: "Phase 4 • Live",
-    status: "live",
+    phaseLabel: "Beta",
+    status: "beta",
     iconName: "FileText",
   },
   {
@@ -83,11 +89,11 @@ export const PLATFORM_MODULES: PlatformModule[] = [
       "Timed aptitude, core branch fundamentals, and placement assessment banks with granular topic diagnostics.",
     highlights: [
       "Quantitative, logical & verbal placement prep",
-      "Branch core subject assessments (CSE to Civil)",
-      "Accuracy vs. speed breakdown per topic",
+      "Branch core subject assessments across 10+ streams",
+      "Timed exams with topic accuracy breakdown",
     ],
-    phaseLabel: "Phase 5 • Live",
-    status: "live",
+    phaseLabel: "Available",
+    status: "available",
     iconName: "ClipboardCheck",
   },
   {
@@ -99,12 +105,12 @@ export const PLATFORM_MODULES: PlatformModule[] = [
     description:
       "Semester-by-semester preparation milestones mapping core skills, certifications, and project portfolios.",
     highlights: [
-      "Branch & graduation-year milestone planning",
+      "Structured & AI prompt-driven milestone planning",
       "Weekly study & project execution targets",
       "Skill-gap checklist synced to target roles",
     ],
-    phaseLabel: "Phase 6 • Live",
-    status: "live",
+    phaseLabel: "Available",
+    status: "available",
     iconName: "Map",
   },
   {
@@ -114,14 +120,14 @@ export const PLATFORM_MODULES: PlatformModule[] = [
     shortTitle: "Placement Prep",
     category: "Career Strategy",
     description:
-      "Company-pattern playbooks, application readiness checklists, and core-plus-software hiring tracks.",
+      "Company-pattern playbooks, internship & job opening search, and application pipeline tracking.",
     highlights: [
-      "Campus & off-campus drive readiness kits",
-      "Role competency checklists & prep sprints",
+      "Live job & internship search + portal launchers",
+      "Company hiring playbooks & prep sprints",
       "Application & interview pipeline tracker",
     ],
-    phaseLabel: "Phase 7 • Live",
-    status: "live",
+    phaseLabel: "Beta",
+    status: "beta",
     iconName: "Briefcase",
   },
   {
@@ -135,10 +141,10 @@ export const PLATFORM_MODULES: PlatformModule[] = [
     highlights: [
       "Composite Engineering Readiness Index",
       "Topic-level mastery & weak-area trends",
-      "Cohort & target-role benchmark views",
+      "Saved AI Readiness Diagnostic Snapshots",
     ],
-    phaseLabel: "Phase 8 • Live",
-    status: "live",
+    phaseLabel: "Beta",
+    status: "beta",
     iconName: "BarChart3",
   },
   {
@@ -148,14 +154,14 @@ export const PLATFORM_MODULES: PlatformModule[] = [
     shortTitle: "AI Career Mentor",
     category: "Intelligence",
     description:
-      "Always-available engineering guidance on electives, internships, higher studies vs. industry, and career pivots.",
+      "Context-aware engineering guidance on electives, internships, higher studies vs. industry, and career pivots.",
     highlights: [
       "Context-aware guidance tied to your branch",
-      "Project ideation & portfolio review prompts",
+      "Decision tradeoff matrices & pinned takeaways",
       "Internship & job offer decision frameworks",
     ],
-    phaseLabel: "Phase 9 • Live",
-    status: "live",
+    phaseLabel: "Beta",
+    status: "beta",
     iconName: "Compass",
   },
 ];

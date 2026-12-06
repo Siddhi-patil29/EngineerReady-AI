@@ -6,17 +6,17 @@ export function Footer() {
   return (
     <footer className="border-t border-slate-200 bg-navy-950 text-slate-300">
       <div className="mx-auto max-w-7xl px-4 py-14 sm:px-6 lg:px-8">
-        <div className="grid gap-10 md:grid-cols-2 lg:grid-cols-4">
-          <div className="space-y-4">
+        <div className="grid gap-10 md:grid-cols-2 lg:grid-cols-5">
+          <div className="space-y-4 lg:col-span-2">
             <BrandLogo variant="light" />
-            <p className="text-sm leading-relaxed text-slate-400 max-w-xs">
+            <p className="text-sm leading-relaxed text-slate-400 max-w-sm">
               Structured interview, communication, resume, and technical
               readiness platform designed for engineering students across every
               discipline.
             </p>
             <div className="inline-flex items-center gap-2 rounded-full border border-white/10 bg-white/5 px-3 py-1 text-xs text-slate-300">
               <span className="h-1.5 w-1.5 rounded-full bg-emerald-400" />
-              Phase 9 • All 8 Modules Live
+              Available &amp; Beta Modules Active
             </div>
           </div>
 
@@ -40,7 +40,7 @@ export function Footer() {
 
           <div>
             <h4 className="text-xs font-semibold uppercase tracking-wider text-white mb-4">
-              Strategy & Insights
+              Strategy &amp; Insights
             </h4>
             <ul className="space-y-2.5 text-sm">
               {PLATFORM_MODULES.slice(4).map((mod) => (
@@ -58,39 +58,47 @@ export function Footer() {
 
           <div>
             <h4 className="text-xs font-semibold uppercase tracking-wider text-white mb-4">
-              Workspace Access
+              Company &amp; Trust
             </h4>
             <ul className="space-y-2.5 text-sm">
               <li>
                 <Link
-                  href="/dashboard"
+                  href="/about"
                   className="text-slate-400 transition-colors hover:text-white"
                 >
-                  Student Dashboard
+                  About EngineerReady AI
                 </Link>
               </li>
               <li>
                 <Link
-                  href="/login"
+                  href="/help"
                   className="text-slate-400 transition-colors hover:text-white"
                 >
-                  Sign In
+                  Help &amp; FAQ
                 </Link>
               </li>
               <li>
                 <Link
-                  href="/signup"
+                  href="/contact"
                   className="text-slate-400 transition-colors hover:text-white"
                 >
-                  Create Account
+                  Contact &amp; Feedback
                 </Link>
               </li>
               <li>
                 <Link
-                  href="/#branches"
+                  href="/privacy"
                   className="text-slate-400 transition-colors hover:text-white"
                 >
-                  Supported Branches
+                  Privacy Policy
+                </Link>
+              </li>
+              <li>
+                <Link
+                  href="/terms"
+                  className="text-slate-400 transition-colors hover:text-white"
+                >
+                  Terms of Service
                 </Link>
               </li>
             </ul>

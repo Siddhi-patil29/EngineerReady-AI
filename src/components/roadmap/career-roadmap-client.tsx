@@ -488,7 +488,7 @@ export function CareerRoadmapClient({
         <div>
           <div className="flex items-center gap-2">
             <Badge variant="success" className="font-mono">
-              Phase 6 • Live
+              Available
             </Badge>
             <span className="text-xs font-medium text-slate-500">
               Module 05 • Semester Milestones &amp; Skill-Gap Planner

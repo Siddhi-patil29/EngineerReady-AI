@@ -339,8 +339,8 @@ export function CareerMentorClient({
             <Badge variant="electric" className="font-mono">
               Module 08 • AI Career Mentor
             </Badge>
-            <Badge variant="success" className="font-mono">
-              Phase 9 • Live
+            <Badge variant="electric" className="font-mono">
+              Beta
             </Badge>
           </div>
           <h1 className="mt-2 text-2xl font-bold tracking-tight text-navy-900">

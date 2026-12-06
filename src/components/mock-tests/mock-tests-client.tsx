@@ -428,7 +428,7 @@ export function MockTestsClient({
         <div>
           <div className="flex items-center gap-2">
             <Badge variant="success" className="font-mono">
-              Phase 5 • Live
+              Available
             </Badge>
             <span className="text-xs font-medium text-slate-500">
               Module 04 • Timed Placement &amp; Core Assessments

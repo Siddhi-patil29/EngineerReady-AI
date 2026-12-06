@@ -22,7 +22,7 @@ import {
   Video,
 } from "lucide-react";
 import { resolveBranch } from "@/data/branches";
-import { PLATFORM_MODULES } from "@/data/modules";
+import { MODULE_STATUS_LABELS, PLATFORM_MODULES } from "@/data/modules";
 import { BranchSelect } from "@/components/shared/branch-select";
 import { ModuleIcon } from "@/components/shared/module-icon";
 import {
@@ -791,10 +791,16 @@ export function OverviewContent({
                     <ModuleIcon name={mod.iconName} className="h-5 w-5" />
                   </div>
                   <Badge
-                    variant={mod.status === "live" ? "success" : "secondary"}
+                    variant={
+                      mod.status === "available"
+                        ? "success"
+                        : mod.status === "beta"
+                          ? "electric"
+                          : "secondary"
+                    }
                     className="font-mono text-[11px]"
                   >
-                    {mod.phaseLabel}
+                    {MODULE_STATUS_LABELS[mod.status]}
                   </Badge>
                 </div>
                 <h4 className="text-sm font-bold text-navy-900 group-hover:text-electric-500 transition-colors">
@@ -806,7 +812,13 @@ export function OverviewContent({
               </div>
 
               <div className="mt-4 pt-3 border-t border-slate-100 flex items-center justify-between text-xs font-semibold text-navy-900 group-hover:text-electric-500">
-                <span>{mod.status === "live" ? "Launch module" : "Open module"}</span>
+                <span>
+                  {mod.status === "coming_soon"
+                    ? "View roadmap"
+                    : mod.status === "beta"
+                      ? "Open beta module"
+                      : "Launch module"}
+                </span>
                 <ArrowRight className="h-3.5 w-3.5 transition-transform group-hover:translate-x-0.5" />
               </div>
             </Link>

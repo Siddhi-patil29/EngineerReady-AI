@@ -242,8 +242,8 @@ export function AnalyticsClient({
                 <Badge variant="electric" className="font-mono">
                   Module 07 • Performance Analytics
                 </Badge>
-                <Badge variant="success" className="font-mono">
-                  Phase 8 • Live
+                <Badge variant="electric" className="font-mono">
+                  Beta
                 </Badge>
                 <Badge variant="outline" className="font-mono">
                   {telemetry.branchCode}

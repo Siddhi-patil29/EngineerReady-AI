@@ -4,6 +4,7 @@ import { getDashboardUser } from "@/lib/supabase/user";
 import { isSupabaseConfigured } from "@/lib/supabase/config";
 import { isGeminiConfigured } from "@/lib/gemini/client";
 import { ProfileForm } from "@/components/dashboard/profile-form";
+import { DataDeletionCard } from "@/components/dashboard/data-deletion-card";
 import { Badge } from "@/components/ui/badge";
 import {
   Card,
@@ -115,6 +116,21 @@ export default async function SettingsPage() {
           </CardContent>
         </Card>
       </div>
+
+      <Card>
+        <CardHeader>
+          <CardTitle className="text-lg">
+            Data Management &amp; Deletion
+          </CardTitle>
+          <CardDescription>
+            Clear all saved practice sessions, resumes, tests, and roadmaps or
+            scrub your personal profile data under your Privacy Policy controls.
+          </CardDescription>
+        </CardHeader>
+        <CardContent>
+          <DataDeletionCard isAuthenticated={user.isAuthenticated} />
+        </CardContent>
+      </Card>
     </div>
   );
 }

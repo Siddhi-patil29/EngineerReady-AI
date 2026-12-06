@@ -617,8 +617,8 @@ export function PlacementPrepClient({
       <div className="flex flex-col gap-4 rounded-2xl border border-slate-200 bg-white p-6 shadow-2xs sm:flex-row sm:items-center sm:justify-between">
         <div>
           <div className="flex items-center gap-2">
-            <Badge variant="success" className="font-mono">
-              Phase 7 • Live
+            <Badge variant="electric" className="font-mono">
+              Beta
             </Badge>
             <span className="text-xs font-medium text-slate-500">
               Module 06 • Campus &amp; Off-Campus Placement Engine
