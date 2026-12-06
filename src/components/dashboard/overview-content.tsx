@@ -357,10 +357,10 @@ export function OverviewContent({
           </CardHeader>
           <CardContent>
             <div className="text-2xl font-bold text-navy-900 font-mono">
-              Phase 7
+              Phase 8
             </div>
             <p className="mt-1 text-xs text-slate-500">
-              Modules 1–6 incl. Placement Prep live
+              Modules 1–7 incl. Analytics live
             </p>
           </CardContent>
         </Card>
@@ -380,9 +380,17 @@ export function OverviewContent({
                   recorded assessment scores.
                 </CardDescription>
               </div>
-              <Badge variant="outline" className="font-mono text-[11px]">
-                {overallAvg !== null ? `${overallAvg}% Avg` : "0% Recorded"}
-              </Badge>
+              <div className="flex items-center gap-2">
+                <Badge variant="outline" className="font-mono text-[11px]">
+                  {overallAvg !== null ? `${overallAvg}% Avg` : "0% Recorded"}
+                </Badge>
+                <Link
+                  href="/dashboard/analytics"
+                  className="text-xs font-semibold text-electric-500 hover:underline whitespace-nowrap"
+                >
+                  Deep Analytics →
+                </Link>
+              </div>
             </div>
           </CardHeader>
           <CardContent>
@@ -556,7 +564,8 @@ export function OverviewContent({
               Platform Modules
             </h3>
             <p className="text-sm text-slate-600">
-              Launch active modules or inspect upcoming Phase 8–9 roadmaps.
+              Launch active modules or inspect the upcoming Phase 9 AI Career
+              Mentor roadmap.
             </p>
           </div>
           <Button variant="outline" size="sm" asChild>

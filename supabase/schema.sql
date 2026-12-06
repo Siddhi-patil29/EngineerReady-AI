@@ -538,3 +538,50 @@ drop trigger if exists placement_playbooks_set_updated_at on public.placement_pl
 create trigger placement_playbooks_set_updated_at
   before update on public.placement_playbooks
   for each row execute procedure public.set_updated_at();
+
+
+-- Phase 8: Performance Analytics & Readiness Diagnostic Snapshots
+create table if not exists public.analytics_snapshots (
+  id uuid primary key default gen_random_uuid(),
+  user_id uuid not null references auth.users (id) on delete cascade,
+  engineering_branch text not null,
+  target_role text not null check (char_length(trim(target_role)) between 1 and 120),
+  readiness_index integer not null check (readiness_index between 0 and 100),
+  readiness_tier text not null check (
+    readiness_tier in ('Foundation', 'Developing', 'Competitive', 'Placement Ready')
+  ),
+  pillar_scores jsonb not null default '{}'::jsonb,
+  executive_summary text not null default '',
+  strengths jsonb not null default '[]'::jsonb,
+  priority_gaps jsonb not null default '[]'::jsonb,
+  weekly_action_plan jsonb not null default '[]'::jsonb,
+  total_evidence_count integer not null default 0 check (total_evidence_count >= 0),
+  model_used text not null,
+  created_at timestamptz not null default now()
+);
+
+create index if not exists idx_analytics_snapshots_user_created
+  on public.analytics_snapshots (user_id, created_at desc);
+
+alter table public.analytics_snapshots enable row level security;
+
+drop policy if exists "Students can view their own analytics snapshots" on public.analytics_snapshots;
+create policy "Students can view their own analytics snapshots"
+  on public.analytics_snapshots
+  for select
+  to authenticated
+  using ((select auth.uid()) = user_id);
+
+drop policy if exists "Students can insert their own analytics snapshots" on public.analytics_snapshots;
+create policy "Students can insert their own analytics snapshots"
+  on public.analytics_snapshots
+  for insert
+  to authenticated
+  with check ((select auth.uid()) = user_id);
+
+drop policy if exists "Students can delete their own analytics snapshots" on public.analytics_snapshots;
+create policy "Students can delete their own analytics snapshots"
+  on public.analytics_snapshots
+  for delete
+  to authenticated
+  using ((select auth.uid()) = user_id);

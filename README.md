@@ -2,7 +2,7 @@
 
 An AI-powered career development and placement readiness platform built for engineering students across every major branch (CSE/IT, AI & Data Science, ECE, Electrical, Mechanical, Civil, and Chemical).
 
-## Features (Phases 1–7 Active)
+## Features (Phases 1–8 Active)
 
 ### Active Modules & Foundation
 - **Premium SaaS Landing Page (`/`)**: Navigation bar, Hero section with interactive branch preview, 8-module Platform Architecture section, How It Works workflow, Multi-discipline Engineering Branches explorer, CTA section, and Footer.
@@ -14,9 +14,9 @@ An AI-powered career development and placement readiness platform built for engi
 - **Module 4 — Engineering Mock Tests (`/dashboard/mock-tests`)**: Timed branch-core, quantitative aptitude, logical/verbal, and full placement assessments (5–30 presets or custom question counts & timers), live countdown timer, server-graded topic accuracy breakdown, AI study prescription, and persistence in `public.mock_test_attempts` with RLS.
 - **Module 5 — Career Roadmap (`/dashboard/career-roadmap`)**: Semester-by-semester milestone planner calibrated to branch, semester, graduation year, weekly hours, and saved resume gaps, interactive skill-gap checklist, portfolio blueprints, and persistence in `public.career_roadmaps` with RLS.
 - **Module 6 — Job and Placement Preparation (`/dashboard/placement-prep`)**: AI company-pattern playbooks (rounds, likely questions, sprint checklists) and interactive campus/off-campus job application pipeline tracker persisted in `public.placement_playbooks` and `public.placement_applications` with RLS.
+- **Module 7 — Performance Analytics (`/dashboard/analytics`)**: Unified Composite Engineering Readiness Index gauge, 5-pillar SVG radar chart vs. target-role benchmarks, chronological score trajectory, mock-test topic mastery heatmap, drive funnel conversion metrics, and Gemini Diagnostic Snapshots persisted in `public.analytics_snapshots` with RLS.
 
-### Planned Platform Modules (Phases 8–9)
-7. **Performance Analytics** — Composite readiness index and topic mastery trends
+### Planned Platform Modules (Phase 9)
 8. **AI Career Mentor** — Context-aware guidance for projects, internships, and roles
 
 ## Technology Stack

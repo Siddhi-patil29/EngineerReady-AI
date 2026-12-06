@@ -137,8 +137,8 @@ export const PLATFORM_MODULES: PlatformModule[] = [
       "Topic-level mastery & weak-area trends",
       "Cohort & target-role benchmark views",
     ],
-    phaseLabel: "Phase 8",
-    status: "planned",
+    phaseLabel: "Phase 8 • Live",
+    status: "live",
     iconName: "BarChart3",
   },
   {
