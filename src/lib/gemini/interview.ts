@@ -32,6 +32,7 @@ export interface InterviewConfigContext {
   interviewType: InterviewType;
   difficulty: InterviewDifficulty;
   targetRole: string;
+  resumeContext?: string;
 }
 
 const ROUND_DESCRIPTIONS: Record<InterviewType, string> = {
@@ -63,8 +64,11 @@ Branch Focus: ${ctx.interviewFocus}
 Target Role: ${ctx.targetRole}
 Round Type: ${ROUND_DESCRIPTIONS[ctx.interviewType]}
 Difficulty: ${LEVEL_DESCRIPTIONS[ctx.difficulty]}
-
-Ask ONE crisp, realistic opening interview question tailored to this branch, role, and round type. Keep the question focused (2-4 sentences max) so the candidate can answer verbally or in writing within 1-2 minutes.`;
+${
+  ctx.resumeContext?.trim()
+    ? `\nCandidate Resume Context:\n${ctx.resumeContext.trim()}\n\nAsk ONE crisp opening interview question directly grounded in a project, internship, or core skill listed on the candidate's resume above, tailored to ${ctx.targetRole}. Keep it focused (2-4 sentences max).`
+    : `\nAsk ONE crisp, realistic opening interview question tailored to this branch, role, and round type. Keep the question focused (2-4 sentences max) so the candidate can answer verbally or in writing within 1-2 minutes.`
+}`;
 
   const res = await ai.models.generateContent({
     model: GEMINI_COACH_MODEL,
@@ -167,7 +171,11 @@ Target Role: ${input.context.targetRole}
 Round Type: ${ROUND_DESCRIPTIONS[input.context.interviewType]}
 Difficulty: ${LEVEL_DESCRIPTIONS[input.context.difficulty]}
 Progress: Answered ${input.transcript.length} of ${input.totalQuestions} questions.
-
+${
+  input.context.resumeContext?.trim()
+    ? `\nCandidate Resume Context:\n${input.context.resumeContext.trim()}\n`
+    : ""
+}
 Full Transcript So Far:
 ${transcriptText}
 

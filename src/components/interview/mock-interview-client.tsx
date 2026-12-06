@@ -6,6 +6,7 @@ import { useRouter } from "next/navigation";
 import {
   AlertCircle,
   CheckCircle2,
+  FileText,
   History,
   Info,
   Loader2,
@@ -23,6 +24,7 @@ import type {
   InterviewType,
 } from "@/lib/gemini/interview";
 import type { DashboardUserSummary } from "@/components/dashboard/topbar";
+import type { SavedResumeSummary } from "@/lib/resume/format-context";
 import { VideoInterviewStage } from "@/components/interview/video-interview-stage";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -72,6 +74,7 @@ interface MockInterviewClientProps {
   user: DashboardUserSummary;
   geminiConfigured: boolean;
   initialInterviews: MockInterviewRecord[];
+  savedResumes?: SavedResumeSummary[];
 }
 
 const ROUND_LABELS: Record<InterviewType, string> = {
@@ -91,6 +94,7 @@ export function MockInterviewClient({
   user,
   geminiConfigured,
   initialInterviews,
+  savedResumes = [],
 }: MockInterviewClientProps) {
   const router = useRouter();
   const defaultBranch = ENGINEERING_BRANCHES.some((b) => b.id === user.branchId)
@@ -108,6 +112,7 @@ export function MockInterviewClient({
     user.targetRole || initialBranchObj.targetRoles[0] || "Graduate Engineer"
   );
   const [totalQuestions, setTotalQuestions] = useState("4");
+  const [selectedResumeId, setSelectedResumeId] = useState<string>("none");
   const [useCustomQuestions, setUseCustomQuestions] = useState(false);
   const [customQuestions, setCustomQuestions] = useState<string[]>([""]);
   const [onlyCustomQuestions, setOnlyCustomQuestions] = useState(false);
@@ -157,6 +162,7 @@ export function MockInterviewClient({
           difficulty,
           targetRole: targetRole.trim() || "Graduate Engineer",
           totalQuestions: Number(totalQuestions),
+          resumeId: selectedResumeId !== "none" ? selectedResumeId : undefined,
           customQuestions: cleanedCustomQuestions,
           onlyCustomQuestions:
             useCustomQuestions &&
@@ -436,22 +442,61 @@ export function MockInterviewClient({
                     </div>
                   </div>
 
-                  <div className="space-y-1.5 sm:w-56">
-                    <Label htmlFor="int-count">Number of Questions</Label>
-                    <Select
-                      value={totalQuestions}
-                      onValueChange={setTotalQuestions}
-                      disabled={useCustomQuestions && onlyCustomQuestions}
-                    >
-                      <SelectTrigger id="int-count">
-                        <SelectValue />
-                      </SelectTrigger>
-                      <SelectContent>
-                        <SelectItem value="3">3 Questions (Quick Sprint)</SelectItem>
-                        <SelectItem value="4">4 Questions (Standard)</SelectItem>
-                        <SelectItem value="5">5 Questions (Full Panel)</SelectItem>
-                      </SelectContent>
-                    </Select>
+                  <div className="grid gap-4 sm:grid-cols-2">
+                    <div className="space-y-1.5">
+                      <Label htmlFor="int-count">Number of Questions</Label>
+                      <Select
+                        value={totalQuestions}
+                        onValueChange={setTotalQuestions}
+                        disabled={useCustomQuestions && onlyCustomQuestions}
+                      >
+                        <SelectTrigger id="int-count">
+                          <SelectValue />
+                        </SelectTrigger>
+                        <SelectContent>
+                          <SelectItem value="3">3 Questions (Quick Sprint)</SelectItem>
+                          <SelectItem value="4">4 Questions (Standard)</SelectItem>
+                          <SelectItem value="5">5 Questions (Full Panel)</SelectItem>
+                        </SelectContent>
+                      </Select>
+                    </div>
+
+                    <div className="space-y-1.5">
+                      <Label htmlFor="int-resume" className="flex items-center gap-1.5">
+                        <FileText className="h-3.5 w-3.5 text-electric-500" />
+                        Resume-Based Questions (Optional)
+                      </Label>
+                      {savedResumes.length > 0 ? (
+                        <Select
+                          value={selectedResumeId}
+                          onValueChange={setSelectedResumeId}
+                        >
+                          <SelectTrigger id="int-resume">
+                            <SelectValue placeholder="Standard branch interview" />
+                          </SelectTrigger>
+                          <SelectContent>
+                            <SelectItem value="none">
+                              Standard Branch Questions Only
+                            </SelectItem>
+                            {savedResumes.map((r) => (
+                              <SelectItem key={r.id} value={r.id}>
+                                Base on CV: {r.title}
+                              </SelectItem>
+                            ))}
+                          </SelectContent>
+                        </Select>
+                      ) : (
+                        <div className="flex h-10 items-center justify-between rounded-lg border border-dashed border-slate-200 bg-slate-50 px-3 text-xs text-slate-500">
+                          <span>No saved resume yet</span>
+                          <Link
+                            href="/dashboard/resume-builder"
+                            className="font-semibold text-electric-500 hover:underline"
+                          >
+                            Add Resume →
+                          </Link>
+                        </div>
+                      )}
+                    </div>
                   </div>
 
                   {/* Self-Practice Custom Questions */}

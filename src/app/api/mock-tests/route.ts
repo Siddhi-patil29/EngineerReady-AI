@@ -156,10 +156,15 @@ export async function POST(request: Request) {
         : "placement_ready";
 
     const rawCount = Number(body.questionCount);
-    const questionCount =
-      rawCount === 5 || rawCount === 10 || rawCount === 15 ? rawCount : 10;
+    const questionCount = Number.isFinite(rawCount)
+      ? Math.max(3, Math.min(30, Math.round(rawCount)))
+      : 10;
+
+    const rawDuration = Number(body.durationMinutes);
     const durationMinutes =
-      questionCount === 5 ? 8 : questionCount === 15 ? 22 : 15;
+      Number.isFinite(rawDuration) && rawDuration >= 3
+        ? Math.max(3, Math.min(90, Math.round(rawDuration)))
+        : Math.max(5, Math.min(60, Math.round(questionCount * 1.5)));
 
     const topicFocus =
       typeof body.topicFocus === "string" ? body.topicFocus.trim().slice(0, 120) : "";

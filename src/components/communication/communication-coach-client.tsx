@@ -9,6 +9,7 @@ import {
   CheckCircle2,
   Clock,
   Copy,
+  FileText,
   History,
   Info,
   Loader2,
@@ -23,6 +24,7 @@ import {
   getPromptsForBranch,
 } from "@/data/communication-prompts";
 import type { DashboardUserSummary } from "@/components/dashboard/topbar";
+import type { SavedResumeSummary } from "@/lib/resume/format-context";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import {
@@ -69,6 +71,7 @@ interface CommunicationCoachClientProps {
   user: DashboardUserSummary;
   geminiConfigured: boolean;
   initialSessions: CommunicationSessionRecord[];
+  savedResumes?: SavedResumeSummary[];
 }
 
 interface BrowserSpeechRecognition {
@@ -94,6 +97,7 @@ export function CommunicationCoachClient({
   user,
   geminiConfigured,
   initialSessions,
+  savedResumes = [],
 }: CommunicationCoachClientProps) {
   const router = useRouter();
   const [branchId, setBranchId] = useState(
@@ -127,6 +131,10 @@ export function CommunicationCoachClient({
   const [customCategory, setCustomCategory] = useState<
     "project_pitch" | "technical_explanation" | "behavioral_star" | "system_tradeoff"
   >("project_pitch");
+  const [selectedResumeId, setSelectedResumeId] = useState<string>(
+    savedResumes[0]?.id ?? "none"
+  );
+  const [isGeneratingResumePrompt, setIsGeneratingResumePrompt] = useState(false);
 
   const [responseText, setResponseText] = useState("");
   const [sessions, setSessions] =
@@ -449,6 +457,7 @@ export function CommunicationCoachClient({
           promptTitle,
           promptQuestion,
           studentResponse: responseText.trim(),
+          resumeId: selectedResumeId !== "none" ? selectedResumeId : undefined,
         }),
       });
 
@@ -507,6 +516,46 @@ export function CommunicationCoachClient({
       setTimeout(() => setCopiedRewrite(false), 1800);
     } catch {
       // Clipboard unavailable
+    }
+  }
+
+  async function handleGenerateFromResume() {
+    setErrorMessage(null);
+    if (!user.isAuthenticated || !geminiConfigured) {
+      setErrorMessage("Sign in with Gemini configured to generate resume-based questions.");
+      return;
+    }
+    if (selectedResumeId === "none") {
+      setErrorMessage("Select a saved resume first.");
+      return;
+    }
+    setIsGeneratingResumePrompt(true);
+    try {
+      const res = await fetch("/api/communication-coach", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          action: "generate_prompt",
+          engineeringBranch: branchId,
+          promptCategory: customCategory,
+          resumeId: selectedResumeId,
+        }),
+      });
+      const data = (await res.json()) as {
+        prompt?: { title: string; question: string };
+        error?: string;
+      };
+      if (!res.ok || !data.prompt) {
+        setErrorMessage(data.error ?? "Failed to create prompt from resume.");
+        return;
+      }
+      setCustomTitle(data.prompt.title);
+      setCustomQuestion(data.prompt.question);
+      setUseCustomPrompt(true);
+    } catch {
+      setErrorMessage("Network error while generating resume prompt.");
+    } finally {
+      setIsGeneratingResumePrompt(false);
     }
   }
 
@@ -622,6 +671,65 @@ export function CommunicationCoachClient({
             </CardHeader>
 
             <CardContent className="space-y-4">
+              {/* Resume-Based Question Generator */}
+              <div className="rounded-xl border border-blue-200/80 bg-electric-50/50 p-3.5 space-y-2.5">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div className="flex items-center gap-1.5 text-xs font-semibold text-navy-900">
+                    <FileText className="h-3.5 w-3.5 text-electric-500" />
+                    Generate Question Based on Your Resume
+                  </div>
+                  {savedResumes.length === 0 && (
+                    <Link
+                      href="/dashboard/resume-builder"
+                      className="text-[11px] font-semibold text-electric-500 hover:underline"
+                    >
+                      Build or import a resume →
+                    </Link>
+                  )}
+                </div>
+                {savedResumes.length > 0 && (
+                  <div className="flex flex-wrap items-center gap-2">
+                    <Select
+                      value={selectedResumeId}
+                      onValueChange={setSelectedResumeId}
+                    >
+                      <SelectTrigger className="h-8 flex-1 min-w-44 bg-white text-xs">
+                        <SelectValue placeholder="Choose saved resume" />
+                      </SelectTrigger>
+                      <SelectContent>
+                        <SelectItem value="none">No resume context</SelectItem>
+                        {savedResumes.map((r) => (
+                          <SelectItem key={r.id} value={r.id}>
+                            {r.title} ({r.target_role})
+                          </SelectItem>
+                        ))}
+                      </SelectContent>
+                    </Select>
+
+                    <Button
+                      type="button"
+                      variant="electric"
+                      size="sm"
+                      disabled={
+                        isGeneratingResumePrompt ||
+                        selectedResumeId === "none" ||
+                        !user.isAuthenticated ||
+                        !geminiConfigured
+                      }
+                      onClick={() => void handleGenerateFromResume()}
+                      className="h-8 text-xs"
+                    >
+                      {isGeneratingResumePrompt ? (
+                        <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                      ) : (
+                        <Sparkles className="h-3.5 w-3.5" />
+                      )}
+                      Ask About My Resume
+                    </Button>
+                  </div>
+                )}
+              </div>
+
               {useCustomPrompt ? (
                 <div className="space-y-3 rounded-xl border border-slate-200 bg-slate-50/70 p-4">
                   <div className="grid gap-3 sm:grid-cols-2">

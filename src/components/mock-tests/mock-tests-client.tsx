@@ -130,6 +130,8 @@ export function MockTestsClient({
   const [difficulty, setDifficulty] =
     useState<MockTestDifficulty>("placement_ready");
   const [questionCount, setQuestionCount] = useState("10");
+  const [customQuestionCount, setCustomQuestionCount] = useState("12");
+  const [customDurationMinutes, setCustomDurationMinutes] = useState("");
   const [topicFocus, setTopicFocus] = useState("");
 
   const [attempts, setAttempts] =
@@ -267,6 +269,14 @@ export function MockTestsClient({
     setErrorMessage(null);
     setIsStarting(true);
 
+    const resolvedCount =
+      questionCount === "custom"
+        ? Math.max(3, Math.min(30, Math.round(Number(customQuestionCount) || 10)))
+        : Number(questionCount);
+    const resolvedDuration = customDurationMinutes.trim()
+      ? Math.max(3, Math.min(90, Math.round(Number(customDurationMinutes) || 15)))
+      : undefined;
+
     try {
       const res = await fetch("/api/mock-tests", {
         method: "POST",
@@ -276,7 +286,8 @@ export function MockTestsClient({
           engineeringBranch: branchId,
           testCategory,
           difficulty,
-          questionCount: Number(questionCount),
+          questionCount: resolvedCount,
+          durationMinutes: resolvedDuration,
           topicFocus: topicFocus.trim(),
         }),
       });
@@ -563,7 +574,19 @@ export function MockTestsClient({
                             10 Questions • 15 Minutes (Standard)
                           </SelectItem>
                           <SelectItem value="15">
-                            15 Questions • 22 Minutes (Full Sprint)
+                            15 Questions • 23 Minutes (Full Sprint)
+                          </SelectItem>
+                          <SelectItem value="20">
+                            20 Questions • 30 Minutes (Extended Test)
+                          </SelectItem>
+                          <SelectItem value="25">
+                            25 Questions • 38 Minutes (Placement Round)
+                          </SelectItem>
+                          <SelectItem value="30">
+                            30 Questions • 45 Minutes (Full Mock Exam)
+                          </SelectItem>
+                          <SelectItem value="custom">
+                            Custom Question Count &amp; Timer...
                           </SelectItem>
                         </SelectContent>
                       </Select>
@@ -584,6 +607,57 @@ export function MockTestsClient({
                       />
                     </div>
                   </div>
+
+                  {/* Custom Question Count & Optional Timer Controls */}
+                  {questionCount === "custom" ? (
+                    <div className="grid gap-4 rounded-xl border border-electric-500/30 bg-electric-50/40 p-4 sm:grid-cols-2">
+                      <div className="space-y-1.5">
+                        <Label htmlFor="custom-q-count">
+                          Enter Number of Questions (3–30)
+                        </Label>
+                        <input
+                          id="custom-q-count"
+                          type="number"
+                          min={3}
+                          max={30}
+                          value={customQuestionCount}
+                          onChange={(e) => setCustomQuestionCount(e.target.value)}
+                          placeholder="e.g. 12 or 18"
+                          className="flex h-10 w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm text-navy-900 focus:border-electric-500 focus:outline-none focus:ring-2 focus:ring-electric-500/20"
+                        />
+                      </div>
+                      <div className="space-y-1.5">
+                        <Label htmlFor="custom-duration">
+                          Custom Timer in Minutes (Optional, 3–90)
+                        </Label>
+                        <input
+                          id="custom-duration"
+                          type="number"
+                          min={3}
+                          max={90}
+                          value={customDurationMinutes}
+                          onChange={(e) => setCustomDurationMinutes(e.target.value)}
+                          placeholder="Auto (~1.5 min/question)"
+                          className="flex h-10 w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm text-navy-900 focus:border-electric-500 focus:outline-none focus:ring-2 focus:ring-electric-500/20"
+                        />
+                      </div>
+                    </div>
+                  ) : (
+                    <div className="flex flex-wrap items-center gap-3">
+                      <label className="text-xs font-medium text-slate-600">
+                        Custom Timer Override (optional, min):
+                      </label>
+                      <input
+                        type="number"
+                        min={3}
+                        max={90}
+                        value={customDurationMinutes}
+                        onChange={(e) => setCustomDurationMinutes(e.target.value)}
+                        placeholder="Auto"
+                        className="h-8 w-24 rounded-lg border border-slate-200 bg-white px-2.5 text-xs text-navy-900 focus:border-electric-500 focus:outline-none"
+                      />
+                    </div>
+                  )}
 
                   {/* Quick Subject Chips */}
                   <div className="space-y-1.5">

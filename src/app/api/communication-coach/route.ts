@@ -4,8 +4,13 @@ import { ENGINEERING_BRANCHES } from "@/data/branches";
 import {
   countWordsAndFillers,
   evaluateCommunicationWithGemini,
+  generateResumeCoachPromptWithGemini,
   isGeminiConfigured,
 } from "@/lib/gemini/client";
+import {
+  formatResumeContextForAI,
+  type SavedResumeSummary,
+} from "@/lib/resume/format-context";
 
 const VALID_CATEGORIES = new Set([
   "project_pitch",
@@ -104,6 +109,54 @@ export async function POST(request: Request) {
       ? body.promptCategory
       : "project_pitch";
 
+  const resumeId =
+    typeof body.resumeId === "string" && body.resumeId.trim()
+      ? body.resumeId.trim()
+      : null;
+
+  let resumeContext: string | null = null;
+  let resumeTargetRole: string | null = null;
+  if (resumeId) {
+    const { data: resumeRow } = await supabase
+      .from("resumes")
+      .select(
+        "id, title, engineering_branch, target_role, summary, skills, projects, experience"
+      )
+      .eq("id", resumeId)
+      .eq("user_id", user.id)
+      .maybeSingle();
+
+    if (resumeRow) {
+      const typedResume = resumeRow as SavedResumeSummary;
+      resumeContext = formatResumeContextForAI(typedResume);
+      resumeTargetRole = typedResume.target_role;
+    }
+  }
+
+  if (body.action === "generate_prompt") {
+    if (!resumeContext) {
+      return NextResponse.json(
+        { error: "Selected resume not found or has no content yet." },
+        { status: 404 }
+      );
+    }
+    try {
+      const prompt = await generateResumeCoachPromptWithGemini({
+        branchName: branch.name,
+        branchCode: branch.code,
+        promptCategory,
+        targetRole: resumeTargetRole ?? undefined,
+        resumeContext,
+      });
+      return NextResponse.json({ prompt });
+    } catch {
+      return NextResponse.json(
+        { error: "Failed to generate resume-based coaching prompt." },
+        { status: 500 }
+      );
+    }
+  }
+
   const promptTitle =
     typeof body.promptTitle === "string" ? body.promptTitle.trim() : "";
   const promptQuestion =
@@ -151,7 +204,8 @@ export async function POST(request: Request) {
       promptTitle,
       promptQuestion,
       studentResponse,
-      targetRole: profile?.target_role ?? null,
+      targetRole: resumeTargetRole ?? profile?.target_role ?? null,
+      resumeContext,
     });
 
     const { data: saved, error: insertError } = await supabase

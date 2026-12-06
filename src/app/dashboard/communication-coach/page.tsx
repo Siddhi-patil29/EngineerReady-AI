@@ -6,6 +6,7 @@ import {
   CommunicationCoachClient,
   type CommunicationSessionRecord,
 } from "@/components/communication/communication-coach-client";
+import type { SavedResumeSummary } from "@/lib/resume/format-context";
 
 export const metadata: Metadata = {
   title: "AI Communication Coach",
@@ -18,18 +19,32 @@ export default async function CommunicationCoachPage() {
   const geminiConfigured = isGeminiConfigured();
 
   let initialSessions: CommunicationSessionRecord[] = [];
+  let savedResumes: SavedResumeSummary[] = [];
   if (user.isAuthenticated && user.userId) {
     const supabase = await createClient();
     if (supabase) {
-      const { data } = await supabase
-        .from("communication_sessions")
-        .select("*")
-        .eq("user_id", user.userId)
-        .order("created_at", { ascending: false })
-        .limit(20);
+      const [sessRes, resumeRes] = await Promise.all([
+        supabase
+          .from("communication_sessions")
+          .select("*")
+          .eq("user_id", user.userId)
+          .order("created_at", { ascending: false })
+          .limit(20),
+        supabase
+          .from("resumes")
+          .select(
+            "id, title, engineering_branch, target_role, summary, skills, projects, experience"
+          )
+          .eq("user_id", user.userId)
+          .order("updated_at", { ascending: false })
+          .limit(10),
+      ]);
 
-      if (Array.isArray(data)) {
-        initialSessions = data as CommunicationSessionRecord[];
+      if (Array.isArray(sessRes.data)) {
+        initialSessions = sessRes.data as CommunicationSessionRecord[];
+      }
+      if (Array.isArray(resumeRes.data)) {
+        savedResumes = resumeRes.data as SavedResumeSummary[];
       }
     }
   }
@@ -39,6 +54,7 @@ export default async function CommunicationCoachPage() {
       user={user}
       geminiConfigured={geminiConfigured}
       initialSessions={initialSessions}
+      savedResumes={savedResumes}
     />
   );
 }

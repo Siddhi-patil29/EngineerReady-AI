@@ -35,6 +35,7 @@ import type {
   ResumeEducationItem,
   ResumeExperienceItem,
   ResumeFontOption,
+  ResumePhotoShape,
   ResumeProjectItem,
   ResumeSkillGroup,
   ResumeSuggestField,
@@ -113,6 +114,10 @@ function createStarterState(user: DashboardUserSummary) {
       portfolioUrl: "",
       photoDataUrl: "",
       showPhoto: false,
+      photoShape: "rounded" as ResumePhotoShape,
+      photoZoom: 1,
+      photoOffsetX: 0,
+      photoOffsetY: 0,
       templateId: "classic-ats" as ResumeTemplateId,
       fontFamily: "jakarta" as ResumeFontOption,
       accentColor: "navy" as ResumeAccentColor,
@@ -177,6 +182,10 @@ export function ResumeBuilderClient({
         portfolioUrl: rec.contact_info?.portfolioUrl ?? "",
         photoDataUrl: rec.contact_info?.photoDataUrl ?? "",
         showPhoto: Boolean(rec.contact_info?.showPhoto),
+        photoShape: rec.contact_info?.photoShape ?? "rounded",
+        photoZoom: rec.contact_info?.photoZoom ?? 1,
+        photoOffsetX: rec.contact_info?.photoOffsetX ?? 0,
+        photoOffsetY: rec.contact_info?.photoOffsetY ?? 0,
         templateId: rec.contact_info?.templateId ?? "classic-ats",
         fontFamily: rec.contact_info?.fontFamily ?? "jakarta",
         accentColor: rec.contact_info?.accentColor ?? "navy",
@@ -412,6 +421,9 @@ export function ResumeBuilderClient({
           ...prev,
           photoDataUrl: dataUrl,
           showPhoto: true,
+          photoZoom: 1,
+          photoOffsetX: 0,
+          photoOffsetY: 0,
         }));
         setErrorMessage(null);
         setStatusMessage("Profile photo added. Choose a template and click Save Draft to keep it.");
@@ -1040,12 +1052,23 @@ export function ResumeBuilderClient({
                     </div>
 
                     <div className="flex flex-wrap items-center gap-4">
-                      <div className="flex h-16 w-16 shrink-0 items-center justify-center overflow-hidden rounded-xl border border-slate-200 bg-white">
+                      <div
+                        className={`flex h-16 w-16 shrink-0 items-center justify-center overflow-hidden border border-slate-200 bg-white ${
+                          contactInfo.photoShape === "circle"
+                            ? "rounded-full"
+                            : contactInfo.photoShape === "square"
+                              ? "rounded-none"
+                              : "rounded-xl"
+                        }`}
+                      >
                         {contactInfo.photoDataUrl ? (
                           // eslint-disable-next-line @next/next/no-img-element
                           <img
                             src={contactInfo.photoDataUrl}
                             alt="Uploaded headshot"
+                            style={{
+                              transform: `translate(${contactInfo.photoOffsetX ?? 0}%, ${contactInfo.photoOffsetY ?? 0}%) scale(${contactInfo.photoZoom ?? 1})`,
+                            }}
                             className="h-full w-full object-cover"
                           />
                         ) : (
@@ -1104,6 +1127,129 @@ export function ResumeBuilderClient({
                         )}
                       </div>
                     </div>
+
+                    {contactInfo.photoDataUrl && (
+                      <div className="space-y-3 border-t border-slate-200 pt-3">
+                        <div className="flex flex-wrap items-center justify-between gap-2">
+                          <div className="flex items-center gap-1.5">
+                            <span className="text-xs font-semibold text-navy-900 mr-1">
+                              Shape:
+                            </span>
+                            {(
+                              [
+                                { id: "rounded", label: "Rounded" },
+                                { id: "square", label: "Square" },
+                                { id: "circle", label: "Circle" },
+                              ] as const
+                            ).map((sh) => (
+                              <button
+                                key={sh.id}
+                                type="button"
+                                onClick={() =>
+                                  setContactInfo((prev) => ({
+                                    ...prev,
+                                    photoShape: sh.id,
+                                  }))
+                                }
+                                className={`rounded-md border px-2.5 py-1 text-[11px] font-semibold cursor-pointer transition-colors ${
+                                  (contactInfo.photoShape ?? "rounded") === sh.id
+                                    ? "border-electric-500 bg-electric-50 text-navy-900"
+                                    : "border-slate-200 bg-white text-slate-600 hover:bg-slate-50"
+                                }`}
+                              >
+                                {sh.label}
+                              </button>
+                            ))}
+                          </div>
+
+                          <button
+                            type="button"
+                            onClick={() =>
+                              setContactInfo((prev) => ({
+                                ...prev,
+                                photoZoom: 1,
+                                photoOffsetX: 0,
+                                photoOffsetY: 0,
+                              }))
+                            }
+                            className="text-[11px] font-semibold text-electric-500 hover:underline cursor-pointer"
+                          >
+                            Reset Framing
+                          </button>
+                        </div>
+
+                        <div className="grid gap-3 sm:grid-cols-3">
+                          <label className="space-y-1 text-[11px] text-slate-600">
+                            <div className="flex justify-between font-medium">
+                              <span>Zoom</span>
+                              <span className="font-mono">
+                                {(contactInfo.photoZoom ?? 1).toFixed(2)}x
+                              </span>
+                            </div>
+                            <input
+                              type="range"
+                              min={1}
+                              max={1.8}
+                              step={0.05}
+                              value={contactInfo.photoZoom ?? 1}
+                              onChange={(e) =>
+                                setContactInfo((prev) => ({
+                                  ...prev,
+                                  photoZoom: Number(e.target.value),
+                                }))
+                              }
+                              className="w-full accent-electric-500"
+                            />
+                          </label>
+
+                          <label className="space-y-1 text-[11px] text-slate-600">
+                            <div className="flex justify-between font-medium">
+                              <span>Horizontal</span>
+                              <span className="font-mono">
+                                {contactInfo.photoOffsetX ?? 0}%
+                              </span>
+                            </div>
+                            <input
+                              type="range"
+                              min={-30}
+                              max={30}
+                              step={1}
+                              value={contactInfo.photoOffsetX ?? 0}
+                              onChange={(e) =>
+                                setContactInfo((prev) => ({
+                                  ...prev,
+                                  photoOffsetX: Number(e.target.value),
+                                }))
+                              }
+                              className="w-full accent-electric-500"
+                            />
+                          </label>
+
+                          <label className="space-y-1 text-[11px] text-slate-600">
+                            <div className="flex justify-between font-medium">
+                              <span>Vertical</span>
+                              <span className="font-mono">
+                                {contactInfo.photoOffsetY ?? 0}%
+                              </span>
+                            </div>
+                            <input
+                              type="range"
+                              min={-30}
+                              max={30}
+                              step={1}
+                              value={contactInfo.photoOffsetY ?? 0}
+                              onChange={(e) =>
+                                setContactInfo((prev) => ({
+                                  ...prev,
+                                  photoOffsetY: Number(e.target.value),
+                                }))
+                              }
+                              className="w-full accent-electric-500"
+                            />
+                          </label>
+                        </div>
+                      </div>
+                    )}
                   </div>
 
                   {/* Professional Templates */}

@@ -125,17 +125,12 @@ function sanitizeQuestionsArray(
   return parsed;
 }
 
-/**
- * Generates branch-specific multiple-choice mock test questions using Gemini.
- */
-export async function generateMockTestWithGemini(
-  input: GenerateMockTestInput
+async function generateMockTestBatch(
+  ai: GoogleGenAI,
+  input: GenerateMockTestInput,
+  batchCount: number,
+  batchNote: string
 ): Promise<MockTestQuestion[]> {
-  if (!isGeminiConfigured()) {
-    throw new Error("GEMINI_NOT_CONFIGURED");
-  }
-
-  const ai = new GoogleGenAI({ apiKey: process.env.GEMINI_API_KEY!.trim() });
   const focusNote = input.topicFocus?.trim()
     ? `Prioritize this specific focus topic where relevant: ${input.topicFocus.trim()}.`
     : "Cover a healthy spread across multiple subtopics without repeating similar questions.";
@@ -147,9 +142,10 @@ Tools & standards: ${input.toolsAndStandards.join(", ")}
 Category guidance: ${CATEGORY_GUIDE[input.testCategory]}
 Difficulty guidance: ${DIFFICULTY_GUIDE[input.difficulty]}
 ${focusNote}
+${batchNote}
 
 Rules:
-- Generate exactly ${input.questionCount} standalone multiple-choice questions.
+- Generate exactly ${batchCount} standalone multiple-choice questions.
 - Every question must be crystal clear, unambiguous, technically accurate, and solvable without external figures or images.
 - Provide exactly 4 plausible, distinct options per question (avoid lazy options like "All of the above" or "None of the above").
 - Distribute correctIndex cleanly across 0, 1, 2, and 3 (do not always make index 0 or 1 correct).
@@ -157,7 +153,7 @@ Rules:
 
   const response = await ai.models.generateContent({
     model: GEMINI_COACH_MODEL,
-    contents: `Generate ${input.questionCount} multiple-choice assessment questions for ${input.branchCode} (${input.testCategory}, ${input.difficulty}).`,
+    contents: `Generate ${batchCount} multiple-choice assessment questions for ${input.branchCode} (${input.testCategory}, ${input.difficulty}).`,
     config: {
       systemInstruction,
       temperature: 0.55,
@@ -206,7 +202,49 @@ Rules:
     throw new Error("Failed to parse Gemini test JSON.");
   }
 
-  return sanitizeQuestionsArray(parsed.questions, input.questionCount);
+  return sanitizeQuestionsArray(parsed.questions, batchCount);
+}
+
+/**
+ * Generates branch-specific multiple-choice mock test questions using Gemini.
+ * Batches > 15 questions across parallel calls for speed and JSON reliability.
+ */
+export async function generateMockTestWithGemini(
+  input: GenerateMockTestInput
+): Promise<MockTestQuestion[]> {
+  if (!isGeminiConfigured()) {
+    throw new Error("GEMINI_NOT_CONFIGURED");
+  }
+
+  const ai = new GoogleGenAI({ apiKey: process.env.GEMINI_API_KEY!.trim() });
+  const totalWanted = Math.max(3, Math.min(30, Math.round(input.questionCount)));
+
+  if (totalWanted <= 15) {
+    return generateMockTestBatch(ai, input, totalWanted, "");
+  }
+
+  const firstHalf = Math.ceil(totalWanted / 2);
+  const secondHalf = totalWanted - firstHalf;
+
+  const [b1, b2] = await Promise.all([
+    generateMockTestBatch(
+      ai,
+      input,
+      firstHalf,
+      "Part A: Focus on foundational concepts, analytical numericals, and core principles."
+    ),
+    generateMockTestBatch(
+      ai,
+      input,
+      secondHalf,
+      "Part B: Focus on applied engineering design scenarios, debugging/edge cases, and distinct subtopics."
+    ),
+  ]);
+
+  return [...b1, ...b2].map((q, idx) => ({
+    ...q,
+    id: `q-${idx + 1}`,
+  }));
 }
 
 /**

@@ -199,19 +199,37 @@ function resolveFontStyle(fontFamily?: ResumeFontOption): React.CSSProperties {
   }
 }
 
+function resolvePhotoRadius(shape?: ResumeContactInfo["photoShape"]): string {
+  if (shape === "circle") return "rounded-full";
+  if (shape === "square") return "rounded-none";
+  return "rounded-lg";
+}
+
 function CandidatePhoto({
-  src,
+  contactInfo,
   alt,
-  className = "h-20 w-20 rounded-lg",
+  className = "h-20 w-20",
 }: {
-  src: string;
+  contactInfo: ResumeContactInfo;
   alt: string;
   className?: string;
 }) {
+  const radius = resolvePhotoRadius(contactInfo.photoShape);
+  const zoom = contactInfo.photoZoom ?? 1;
+  const x = contactInfo.photoOffsetX ?? 0;
+  const y = contactInfo.photoOffsetY ?? 0;
+
   return (
-    <div className={`shrink-0 overflow-hidden shadow-2xs ${className}`}>
+    <div className={`shrink-0 overflow-hidden shadow-2xs ${radius} ${className}`}>
       {/* eslint-disable-next-line @next/next/no-img-element */}
-      <img src={src} alt={alt} className="h-full w-full object-cover" />
+      <img
+        src={contactInfo.photoDataUrl}
+        alt={alt}
+        style={{
+          transform: `translate(${x}%, ${y}%) scale(${zoom})`,
+        }}
+        className="h-full w-full object-cover"
+      />
     </div>
   );
 }
@@ -356,9 +374,9 @@ export function ResumePreviewSheet({
           <div className="space-y-3">
             {hasPhoto && (
               <CandidatePhoto
-                src={contactInfo.photoDataUrl!}
+                contactInfo={contactInfo}
                 alt={contactInfo.fullName || "Candidate headshot"}
-                className="mx-auto sm:mx-0 h-24 w-24 rounded-xl border-2 border-white/25 bg-white/10"
+                className="mx-auto sm:mx-0 h-24 w-24 border-2 border-white/25 bg-white/10"
               />
             )}
             <h3
@@ -475,9 +493,9 @@ export function ResumePreviewSheet({
           </div>
           {hasPhoto && (
             <CandidatePhoto
-              src={contactInfo.photoDataUrl!}
+              contactInfo={contactInfo}
               alt={contactInfo.fullName || "Candidate headshot"}
-              className={`h-20 w-20 rounded-full border-2 ${accent.borderAccent}`}
+              className={`h-20 w-20 border-2 ${accent.borderAccent}`}
             />
           )}
         </div>
@@ -593,9 +611,9 @@ export function ResumePreviewSheet({
           </div>
           {hasPhoto && (
             <CandidatePhoto
-              src={contactInfo.photoDataUrl!}
+              contactInfo={contactInfo}
               alt={contactInfo.fullName || "Candidate headshot"}
-              className="h-20 w-20 rounded-xl border-2 border-white/30 bg-white/10"
+              className="h-20 w-20 border-2 border-white/30 bg-white/10"
             />
           )}
         </div>
@@ -693,9 +711,9 @@ export function ResumePreviewSheet({
           </div>
           {hasPhoto && (
             <CandidatePhoto
-              src={contactInfo.photoDataUrl!}
+              contactInfo={contactInfo}
               alt={contactInfo.fullName || "Candidate headshot"}
-              className={`h-16 w-16 rounded-lg border ${accent.borderAccent}`}
+              className={`h-16 w-16 border ${accent.borderAccent}`}
             />
           )}
         </div>
@@ -813,9 +831,9 @@ export function ResumePreviewSheet({
           </div>
           {hasPhoto && (
             <CandidatePhoto
-              src={contactInfo.photoDataUrl!}
+              contactInfo={contactInfo}
               alt={contactInfo.fullName || "Candidate headshot"}
-              className={`h-20 w-20 rounded-full border-2 ${accent.borderAccent}`}
+              className={`h-20 w-20 border-2 ${accent.borderAccent}`}
             />
           )}
         </div>
@@ -943,11 +961,9 @@ export function ResumePreviewSheet({
 
           {hasPhoto && (
             <CandidatePhoto
-              src={contactInfo.photoDataUrl!}
+              contactInfo={contactInfo}
               alt={contactInfo.fullName || "Candidate headshot"}
-              className={`h-20 w-20 border ${accent.borderAccent} bg-slate-50 ${
-                isMinimalTech ? "rounded-full" : "rounded-lg"
-              }`}
+              className={`h-20 w-20 border ${accent.borderAccent} bg-slate-50`}
             />
           )}
         </div>

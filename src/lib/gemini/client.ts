@@ -53,6 +53,7 @@ export interface CommunicationEvaluationInput {
   promptQuestion: string;
   studentResponse: string;
   targetRole?: string | null;
+  resumeContext?: string | null;
 }
 
 export interface CommunicationEvaluationResult {
@@ -105,7 +106,11 @@ Target Role: ${input.targetRole || "Entry-level Engineer / Intern"}
 Category: ${input.promptCategory}
 Prompt Title: ${input.promptTitle}
 Question Asked: ${input.promptQuestion}
-
+${
+  input.resumeContext?.trim()
+    ? `\nCandidate Resume Context (verify consistency and depth against their actual CV):\n${input.resumeContext.trim()}\n`
+    : ""
+}
 Student Response:
 """
 ${input.studentResponse}
@@ -238,4 +243,64 @@ export async function transcribeAudioWithGemini(input: {
     return "";
   }
   return text;
+}
+
+/**
+ * Generates a communication coaching prompt directly from the student's saved resume.
+ */
+export async function generateResumeCoachPromptWithGemini(input: {
+  branchName: string;
+  branchCode: string;
+  promptCategory: string;
+  targetRole?: string;
+  resumeContext: string;
+}): Promise<{ title: string; question: string }> {
+  if (!isGeminiConfigured()) {
+    throw new Error("GEMINI_NOT_CONFIGURED");
+  }
+
+  const ai = new GoogleGenAI({ apiKey: process.env.GEMINI_API_KEY!.trim() });
+
+  const response = await ai.models.generateContent({
+    model: GEMINI_COACH_MODEL,
+    contents: `You are a senior engineering communication coach. Create ONE realistic interview speaking prompt specifically grounded in a project, skill, or internship from this student's resume.
+Branch: ${input.branchName} (${input.branchCode})
+Category: ${input.promptCategory}
+Target Role: ${input.targetRole || "Graduate Engineer"}
+
+Student Resume:
+${input.resumeContext}
+
+Rules: Reference concrete project/tool names from the resume so the student practices explaining their own real work clearly in 60-90 seconds.`,
+    config: {
+      temperature: 0.45,
+      responseMimeType: "application/json",
+      responseSchema: {
+        type: Type.OBJECT,
+        properties: {
+          title: {
+            type: Type.STRING,
+            description: "Concise 3-7 word prompt title naming the project or skill.",
+          },
+          question: {
+            type: Type.STRING,
+            description: "Crisp 1-3 sentence speaking prompt grounded in their resume.",
+          },
+        },
+        required: ["title", "question"],
+      },
+    },
+  });
+
+  const parsed = JSON.parse(response.text || "{}") as {
+    title?: string;
+    question?: string;
+  };
+
+  return {
+    title: parsed.title?.trim().slice(0, 180) || "Resume Project Defense",
+    question:
+      parsed.question?.trim() ||
+      "Walk me through the architecture, engineering constraints, and measurable outcomes of the top project on your resume.",
+  };
 }

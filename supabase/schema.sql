@@ -179,6 +179,7 @@ create table if not exists public.mock_interviews (
   total_questions integer not null default 5 check (total_questions between 1 and 8),
   current_question_index integer not null default 0 check (current_question_index >= 0),
   custom_questions text[] not null default '{}',
+  resume_context text not null default '',
   transcript jsonb not null default '[]'::jsonb,
   technical_score integer check (technical_score is null or technical_score between 0 and 100),
   problem_solving_score integer check (problem_solving_score is null or problem_solving_score between 0 and 100),
@@ -305,8 +306,8 @@ create table if not exists public.mock_test_attempts (
   status text not null default 'in_progress' check (
     status in ('in_progress', 'completed')
   ),
-  question_count integer not null check (question_count between 5 and 20),
-  duration_minutes integer not null check (duration_minutes between 5 and 45),
+  question_count integer not null check (question_count between 3 and 30),
+  duration_minutes integer not null check (duration_minutes between 3 and 90),
   questions jsonb not null default '[]'::jsonb,
   selected_answers jsonb not null default '{}'::jsonb,
   correct_count integer,

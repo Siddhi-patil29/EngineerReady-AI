@@ -34,6 +34,8 @@ export type ResumeAccentColor =
   | "indigo"
   | "burgundy";
 
+export type ResumePhotoShape = "rounded" | "square" | "circle";
+
 export interface ResumeContactInfo {
   fullName: string;
   email: string;
@@ -44,6 +46,10 @@ export interface ResumeContactInfo {
   portfolioUrl?: string;
   photoDataUrl?: string;
   showPhoto?: boolean;
+  photoShape?: ResumePhotoShape;
+  photoZoom?: number;
+  photoOffsetX?: number;
+  photoOffsetY?: number;
   templateId?: ResumeTemplateId;
   fontFamily?: ResumeFontOption;
   accentColor?: ResumeAccentColor;

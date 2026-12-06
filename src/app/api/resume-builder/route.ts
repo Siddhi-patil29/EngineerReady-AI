@@ -11,6 +11,7 @@ import {
   type ResumeEducationItem,
   type ResumeExperienceItem,
   type ResumeFontOption,
+  type ResumePhotoShape,
   type ResumeProjectItem,
   type ResumeSkillGroup,
   type ResumeSuggestField,
@@ -323,6 +324,13 @@ export async function POST(request: Request) {
     portfolioUrl: sanitizeString(rawContact.portfolioUrl, 200),
     photoDataUrl: sanitizePhotoDataUrl(rawContact.photoDataUrl),
     showPhoto: Boolean(rawContact.showPhoto),
+    photoShape:
+      rawContact.photoShape === "square" || rawContact.photoShape === "circle"
+        ? (rawContact.photoShape as ResumePhotoShape)
+        : "rounded",
+    photoZoom: Math.max(1, Math.min(1.8, Number(rawContact.photoZoom) || 1)),
+    photoOffsetX: Math.max(-30, Math.min(30, Number(rawContact.photoOffsetX) || 0)),
+    photoOffsetY: Math.max(-30, Math.min(30, Number(rawContact.photoOffsetY) || 0)),
     templateId: VALID_TEMPLATES.has(rawContact.templateId as ResumeTemplateId)
       ? (rawContact.templateId as ResumeTemplateId)
       : "classic-ats",

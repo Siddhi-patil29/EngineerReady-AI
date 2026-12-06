@@ -6,6 +6,7 @@ import {
   MockInterviewClient,
   type MockInterviewRecord,
 } from "@/components/interview/mock-interview-client";
+import type { SavedResumeSummary } from "@/lib/resume/format-context";
 
 export const metadata: Metadata = {
   title: "AI Mock Interview",
@@ -18,18 +19,32 @@ export default async function MockInterviewPage() {
   const geminiConfigured = isGeminiConfigured();
 
   let initialInterviews: MockInterviewRecord[] = [];
+  let savedResumes: SavedResumeSummary[] = [];
   if (user.isAuthenticated && user.userId) {
     const supabase = await createClient();
     if (supabase) {
-      const { data } = await supabase
-        .from("mock_interviews")
-        .select("*")
-        .eq("user_id", user.userId)
-        .order("created_at", { ascending: false })
-        .limit(20);
+      const [intRes, resumeRes] = await Promise.all([
+        supabase
+          .from("mock_interviews")
+          .select("*")
+          .eq("user_id", user.userId)
+          .order("created_at", { ascending: false })
+          .limit(20),
+        supabase
+          .from("resumes")
+          .select(
+            "id, title, engineering_branch, target_role, summary, skills, projects, experience"
+          )
+          .eq("user_id", user.userId)
+          .order("updated_at", { ascending: false })
+          .limit(10),
+      ]);
 
-      if (Array.isArray(data)) {
-        initialInterviews = data as MockInterviewRecord[];
+      if (Array.isArray(intRes.data)) {
+        initialInterviews = intRes.data as MockInterviewRecord[];
+      }
+      if (Array.isArray(resumeRes.data)) {
+        savedResumes = resumeRes.data as SavedResumeSummary[];
       }
     }
   }
@@ -39,6 +54,7 @@ export default async function MockInterviewPage() {
       user={user}
       geminiConfigured={geminiConfigured}
       initialInterviews={initialInterviews}
+      savedResumes={savedResumes}
     />
   );
 }

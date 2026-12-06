@@ -9,6 +9,10 @@ import {
   type InterviewTurn,
   type InterviewType,
 } from "@/lib/gemini/interview";
+import {
+  formatResumeContextForAI,
+  type SavedResumeSummary,
+} from "@/lib/resume/format-context";
 
 const VALID_TYPES = new Set<InterviewType>([
   "technical",
@@ -146,6 +150,29 @@ export async function POST(request: Request) {
             : 4
         );
 
+    const resumeId =
+      typeof body.resumeId === "string" && body.resumeId.trim()
+        ? body.resumeId.trim()
+        : null;
+
+    let resumeContext = "";
+    if (resumeId) {
+      const { data: resumeRow } = await supabase
+        .from("resumes")
+        .select(
+          "id, title, engineering_branch, target_role, summary, skills, projects, experience"
+        )
+        .eq("id", resumeId)
+        .eq("user_id", user.id)
+        .maybeSingle();
+
+      if (resumeRow) {
+        resumeContext = formatResumeContextForAI(
+          resumeRow as SavedResumeSummary
+        );
+      }
+    }
+
     try {
       let initialTurn: InterviewTurn;
       if (rawCustom.length > 0) {
@@ -163,6 +190,7 @@ export async function POST(request: Request) {
           interviewType,
           difficulty,
           targetRole,
+          resumeContext: resumeContext || undefined,
         });
         initialTurn = {
           index: 0,
@@ -186,6 +214,7 @@ export async function POST(request: Request) {
           current_question_index: 0,
           transcript: initialTranscript,
           custom_questions: rawCustom,
+          resume_context: resumeContext,
           model_used: GEMINI_COACH_MODEL,
         })
         .select("*")
@@ -292,6 +321,10 @@ export async function POST(request: Request) {
           interviewType: existing.interview_type as InterviewType,
           difficulty: existing.difficulty as InterviewDifficulty,
           targetRole: existing.target_role,
+          resumeContext:
+            typeof existing.resume_context === "string"
+              ? existing.resume_context
+              : undefined,
         },
         transcript,
         totalQuestions: existing.total_questions,
