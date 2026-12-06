@@ -12,11 +12,16 @@ import {
   CheckCircle2,
   Circle,
   ClipboardCheck,
+  ExternalLink,
   FileText,
+  Globe,
   Info,
   Layers,
+  Loader2,
+  MapPin,
   Mic,
   Plus,
+  Search,
   Sparkles,
   Target,
   Trash2,
@@ -34,6 +39,12 @@ import type {
   PlaybookChecklistItem,
   SelectionRoundItem,
 } from "@/lib/gemini/placement";
+import {
+  buildPortalLinks,
+  getBranchTargetCompanies,
+  type OpportunitySearchResult,
+  type OpportunityTypeFilter,
+} from "@/lib/placement/catalog";
 import type { SavedResumeSummary } from "@/lib/resume/format-context";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -197,9 +208,21 @@ export function PlacementPrepClient({
   const [appUrl, setAppUrl] = useState("");
   const [appNotes, setAppNotes] = useState("");
 
-  const [activeTab, setActiveTab] = useState<"playbooks" | "pipeline">(
-    "playbooks"
+  const [activeTab, setActiveTab] = useState<
+    "discover" | "playbooks" | "pipeline"
+  >("discover");
+
+  // Internship & job openings search state
+  const [searchQuery, setSearchQuery] = useState(
+    user.targetRole || initialBranchObj.targetRoles[0] || "Software Engineer"
   );
+  const [searchType, setSearchType] =
+    useState<OpportunityTypeFilter>("internship");
+  const [searchLocation, setSearchLocation] = useState("India / Remote");
+  const [isSearching, setIsSearching] = useState(false);
+  const [searchResult, setSearchResult] =
+    useState<OpportunitySearchResult | null>(null);
+
   const [isGenerating, setIsGenerating] = useState(false);
   const [isSavingApp, setIsSavingApp] = useState(false);
   const [isMutating, setIsMutating] = useState(false);
@@ -213,7 +236,112 @@ export function PlacementPrepClient({
     const resolved = resolveBranch(nextId);
     if (!user.targetRole) {
       setPlaybookRole(resolved.targetRoles[0] ?? "Graduate Engineer");
+      setSearchQuery(resolved.targetRoles[0] ?? "Engineering Intern");
     }
+  }
+
+  async function handleSearchOpenings(
+    overrideQuery?: string,
+    overrideType?: OpportunityTypeFilter
+  ) {
+    if (!user.isAuthenticated) {
+      setErrorMessage(
+        "Please sign in to search live internships and company openings."
+      );
+      return;
+    }
+
+    const q = (overrideQuery ?? searchQuery).trim();
+    const oppType = overrideType ?? searchType;
+    if (overrideQuery) setSearchQuery(overrideQuery);
+    if (overrideType) setSearchType(overrideType);
+
+    setErrorMessage(null);
+    setStatusMessage(null);
+    setIsSearching(true);
+    try {
+      const params = new URLSearchParams({
+        query: q,
+        branchId,
+        opportunityType: oppType,
+        location: searchLocation.trim(),
+      });
+      const res = await fetch(`/api/placement-prep/search?${params.toString()}`);
+      const data = (await res.json()) as OpportunitySearchResult & {
+        error?: string;
+      };
+      if (!res.ok) {
+        setErrorMessage(
+          data.error || "Unable to search internships and openings right now."
+        );
+        return;
+      }
+      setSearchResult(data);
+    } catch {
+      setErrorMessage("Network error while searching job openings.");
+    } finally {
+      setIsSearching(false);
+    }
+  }
+
+  async function handleTrackDiscoveredOpportunity(item: {
+    companyName: string;
+    roleTitle: string;
+    driveType: ApplicationDriveType;
+    applicationUrl?: string;
+    packageCtc?: string;
+    notes?: string;
+  }) {
+    if (!user.isAuthenticated) {
+      setErrorMessage("Please sign in to save companies to your tracker.");
+      return;
+    }
+    setErrorMessage(null);
+    setStatusMessage(null);
+    setIsSavingApp(true);
+    try {
+      const res = await fetch("/api/placement-prep", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          action: "create_application",
+          companyName: item.companyName,
+          roleTitle: item.roleTitle,
+          driveType: item.driveType,
+          engineeringBranch: branchId,
+          stage: "saved",
+          packageCtc: item.packageCtc ?? "",
+          applicationUrl: item.applicationUrl ?? "",
+          notes: item.notes ?? "",
+        }),
+      });
+      const data = (await res.json()) as {
+        application?: PlacementApplicationRecord;
+        error?: string;
+      };
+      if (res.ok && data.application) {
+        setApplications((prev) => [data.application!, ...prev]);
+        setStatusMessage(
+          `Saved "${item.companyName} — ${item.roleTitle}" to your Application Tracker.`
+        );
+      } else {
+        setErrorMessage(data.error || "Failed to save to Application Tracker.");
+      }
+    } finally {
+      setIsSavingApp(false);
+    }
+  }
+
+  function handlePrefillPlaybookFromDiscovery(
+    companyName: string,
+    roleTitle: string,
+    tier: PlacementHiringTier
+  ) {
+    setCompanyOrTrack(companyName);
+    setPlaybookRole(roleTitle);
+    setHiringTier(tier);
+    setShowPlaybookForm(true);
+    setActiveTab("playbooks");
   }
 
   async function handleGeneratePlaybook(e: React.FormEvent) {
@@ -500,8 +628,8 @@ export function PlacementPrepClient({
             Job and Placement Preparation
           </h2>
           <p className="mt-1 text-sm text-slate-600 max-w-2xl">
-            Build company-specific hiring playbooks, execute pre-interview prep
-            sprints, and track every campus &amp; off-campus application pipeline.
+            Search live internships &amp; job openings, build company-specific
+            hiring playbooks, and track every campus &amp; off-campus pipeline.
           </p>
         </div>
 
@@ -531,18 +659,480 @@ export function PlacementPrepClient({
 
       <Tabs
         value={activeTab}
-        onValueChange={(v) => setActiveTab(v as "playbooks" | "pipeline")}
+        onValueChange={(v) =>
+          setActiveTab(v as "discover" | "playbooks" | "pipeline")
+        }
       >
-        <TabsList className="grid w-full max-w-md grid-cols-2">
-          <TabsTrigger value="playbooks">
-            <Sparkles className="h-3.5 w-3.5 mr-1.5" />
-            Company Playbooks ({playbooks.length})
+        <TabsList className="grid w-full max-w-2xl grid-cols-3 h-auto">
+          <TabsTrigger value="discover" className="py-2 text-xs sm:text-sm">
+            <Search className="h-3.5 w-3.5 mr-1.5" />
+            Search Openings
           </TabsTrigger>
-          <TabsTrigger value="pipeline">
+          <TabsTrigger value="playbooks" className="py-2 text-xs sm:text-sm">
+            <Sparkles className="h-3.5 w-3.5 mr-1.5" />
+            Playbooks ({playbooks.length})
+          </TabsTrigger>
+          <TabsTrigger value="pipeline" className="py-2 text-xs sm:text-sm">
             <Briefcase className="h-3.5 w-3.5 mr-1.5" />
-            Application Tracker ({applications.length})
+            Tracker ({applications.length})
           </TabsTrigger>
         </TabsList>
+
+        {/* TAB 0: Search Internships, Companies & Live Job Openings */}
+        <TabsContent value="discover" className="space-y-6 pt-3">
+          <Card>
+            <CardHeader>
+              <CardTitle className="flex items-center gap-2 text-lg">
+                <Search className="h-5 w-5 text-electric-500" />
+                Search Internships, Companies &amp; Job Openings
+              </CardTitle>
+              <CardDescription>
+                Queries live public job feeds (Remotive &amp; Arbeitnow), Google
+                Search grounding via Gemini, and direct career portals tailored
+                for <strong className="text-navy-900">{activeBranch.code}</strong>.
+              </CardDescription>
+            </CardHeader>
+            <CardContent className="space-y-4">
+              <form
+                onSubmit={(e) => {
+                  e.preventDefault();
+                  void handleSearchOpenings();
+                }}
+                className="grid gap-3 md:grid-cols-12"
+              >
+                <div className="md:col-span-4 space-y-1">
+                  <Label htmlFor="opp-query" className="text-xs">
+                    Role, Skill or Company Keyword
+                  </Label>
+                  <Input
+                    id="opp-query"
+                    value={searchQuery}
+                    onChange={(e) => setSearchQuery(e.target.value)}
+                    placeholder="e.g. Software Intern, Robotics, NVIDIA, VLSI..."
+                  />
+                </div>
+
+                <div className="md:col-span-2 space-y-1">
+                  <Label htmlFor="opp-type" className="text-xs">
+                    Opening Type
+                  </Label>
+                  <Select
+                    value={searchType}
+                    onValueChange={(v) =>
+                      setSearchType(v as OpportunityTypeFilter)
+                    }
+                  >
+                    <SelectTrigger id="opp-type">
+                      <SelectValue />
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="internship">Internships</SelectItem>
+                      <SelectItem value="full_time">Full-Time</SelectItem>
+                      <SelectItem value="campus_get">Campus / GET</SelectItem>
+                      <SelectItem value="all">All Types</SelectItem>
+                    </SelectContent>
+                  </Select>
+                </div>
+
+                <div className="md:col-span-3 space-y-1">
+                  <Label htmlFor="opp-branch" className="text-xs">
+                    Engineering Branch
+                  </Label>
+                  <BranchSelect
+                    id="opp-branch"
+                    value={branchId}
+                    onValueChange={handleBranchChange}
+                  />
+                </div>
+
+                <div className="md:col-span-3 space-y-1">
+                  <Label htmlFor="opp-loc" className="text-xs">
+                    Preferred Location
+                  </Label>
+                  <div className="flex gap-2">
+                    <Input
+                      id="opp-loc"
+                      value={searchLocation}
+                      onChange={(e) => setSearchLocation(e.target.value)}
+                      placeholder="India / Remote"
+                    />
+                    <Button
+                      type="submit"
+                      variant="electric"
+                      disabled={isSearching || !user.isAuthenticated}
+                      className="shrink-0"
+                    >
+                      {isSearching ? (
+                        <Loader2 className="h-4 w-4 animate-spin" />
+                      ) : (
+                        <Search className="h-4 w-4" />
+                      )}
+                      Search
+                    </Button>
+                  </div>
+                </div>
+              </form>
+
+              <div className="flex flex-wrap items-center gap-1.5">
+                <span className="text-[11px] font-semibold uppercase tracking-wider text-slate-500 mr-1">
+                  Quick Search:
+                </span>
+                {[
+                  "Software Engineer Intern",
+                  "AI / Machine Learning Intern",
+                  "Embedded & VLSI Intern",
+                  "Robotics / ROS2 Intern",
+                  "Mechanical Design Engineer",
+                  "Data Analyst Intern",
+                ].map((chip) => (
+                  <button
+                    key={chip}
+                    type="button"
+                    disabled={isSearching}
+                    onClick={() => void handleSearchOpenings(chip, "internship")}
+                    className="rounded-full border border-slate-200 bg-slate-50 px-2.5 py-1 text-[11px] font-medium text-slate-700 hover:border-electric-500 hover:text-navy-900 cursor-pointer"
+                  >
+                    {chip}
+                  </button>
+                ))}
+              </div>
+            </CardContent>
+          </Card>
+
+          {/* Live Search Results Section */}
+          {searchResult && (
+            <div className="space-y-6">
+              {/* Google-Grounded Web Highlights */}
+              {(searchResult.webInsightsSummary ||
+                searchResult.groundedWebLinks.length > 0) && (
+                <Card className="border-blue-200 bg-electric-50/40">
+                  <CardHeader className="pb-3">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <CardTitle className="flex items-center gap-2 text-base">
+                        <Globe className="h-4 w-4 text-electric-500" />
+                        Live Web Hiring Discovery (Google Search Grounded)
+                      </CardTitle>
+                      <div className="flex flex-wrap gap-1.5">
+                        {searchResult.sourcesChecked.map((src) => (
+                          <Badge
+                            key={src}
+                            variant="outline"
+                            className="bg-white font-mono text-[10px]"
+                          >
+                            {src}
+                          </Badge>
+                        ))}
+                      </div>
+                    </div>
+                  </CardHeader>
+                  <CardContent className="space-y-3">
+                    {searchResult.webInsightsSummary && (
+                      <div className="rounded-xl border border-blue-100 bg-white p-4 text-xs leading-relaxed text-navy-900 space-y-1.5">
+                        {searchResult.webInsightsSummary
+                          .split(/\n+/)
+                          .map((line, idx) => (
+                            <p key={idx}>{line}</p>
+                          ))}
+                      </div>
+                    )}
+                    {searchResult.groundedWebLinks.length > 0 && (
+                      <div className="flex flex-wrap gap-2">
+                        {searchResult.groundedWebLinks.map((lnk) => (
+                          <a
+                            key={lnk.url}
+                            href={lnk.url}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            className="inline-flex items-center gap-1.5 rounded-lg border border-blue-200 bg-white px-3 py-1.5 text-xs font-semibold text-electric-500 hover:bg-electric-50"
+                          >
+                            <ExternalLink className="h-3 w-3 shrink-0" />
+                            <span className="max-w-[220px] truncate">
+                              {lnk.title}
+                            </span>
+                          </a>
+                        ))}
+                      </div>
+                    )}
+                  </CardContent>
+                </Card>
+              )}
+
+              {/* Live Public Board Listings */}
+              <Card>
+                <CardHeader>
+                  <div className="flex items-center justify-between gap-2">
+                    <div>
+                      <CardTitle className="text-base">
+                        Live Public Job &amp; Internship Postings (
+                        {searchResult.liveOpenings.length})
+                      </CardTitle>
+                      <CardDescription className="text-xs">
+                        Real-time openings matching &ldquo;{searchResult.query}
+                        &rdquo; from Remotive &amp; Arbeitnow feeds
+                      </CardDescription>
+                    </div>
+                  </div>
+                </CardHeader>
+                <CardContent>
+                  {searchResult.liveOpenings.length === 0 ? (
+                    <div className="rounded-xl border border-dashed border-slate-200 bg-slate-50/70 p-6 text-center text-xs text-slate-600">
+                      No direct public feed matches returned for &ldquo;
+                      {searchResult.query}&rdquo;. Try broader keywords or use
+                      the verified portal search links and target companies below.
+                    </div>
+                  ) : (
+                    <div className="grid gap-3 md:grid-cols-2">
+                      {searchResult.liveOpenings.map((job) => (
+                        <div
+                          key={job.id}
+                          className="flex flex-col justify-between rounded-xl border border-slate-200 bg-white p-4 space-y-3"
+                        >
+                          <div className="space-y-1.5">
+                            <div className="flex flex-wrap items-center justify-between gap-2">
+                              <Badge
+                                variant={
+                                  job.type === "Internship"
+                                    ? "success"
+                                    : "electric"
+                                }
+                                className="text-[11px]"
+                              >
+                                {job.type}
+                              </Badge>
+                              <span className="font-mono text-[10px] text-slate-400">
+                                via {job.source}
+                              </span>
+                            </div>
+                            <h4 className="text-sm font-bold text-navy-900">
+                              {job.title}
+                            </h4>
+                            <div className="flex flex-wrap items-center gap-3 text-xs text-slate-600">
+                              <span className="inline-flex items-center gap-1 font-semibold text-navy-900">
+                                <Building2 className="h-3.5 w-3.5 text-electric-500" />
+                                {job.company}
+                              </span>
+                              <span className="inline-flex items-center gap-1">
+                                <MapPin className="h-3 w-3 text-slate-400" />
+                                {job.location}
+                              </span>
+                            </div>
+                            {job.compensation && (
+                              <p className="font-mono text-[11px] font-semibold text-emerald-700">
+                                {job.compensation}
+                              </p>
+                            )}
+                            {job.tags.length > 0 && (
+                              <div className="flex flex-wrap gap-1 pt-1">
+                                {job.tags.map((tag) => (
+                                  <span
+                                    key={tag}
+                                    className="rounded border border-slate-200 bg-slate-50 px-2 py-0.5 text-[10px] text-slate-600"
+                                  >
+                                    {tag}
+                                  </span>
+                                ))}
+                              </div>
+                            )}
+                          </div>
+
+                          <div className="flex flex-wrap items-center gap-2 border-t border-slate-100 pt-2.5">
+                            <a
+                              href={job.url}
+                              target="_blank"
+                              rel="noopener noreferrer"
+                              className="inline-flex items-center gap-1 rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-semibold text-navy-900 hover:border-electric-500 hover:text-electric-500"
+                            >
+                              Apply Link
+                              <ArrowUpRight className="h-3.5 w-3.5" />
+                            </a>
+                            <Button
+                              type="button"
+                              variant="electric"
+                              size="sm"
+                              disabled={isSavingApp}
+                              onClick={() =>
+                                void handleTrackDiscoveredOpportunity({
+                                  companyName: job.company,
+                                  roleTitle: job.title,
+                                  driveType:
+                                    job.type === "Internship"
+                                      ? "internship"
+                                      : "off_campus",
+                                  applicationUrl: job.url,
+                                  packageCtc: job.compensation,
+                                  notes: `Location: ${job.location} | Source: ${job.source}`,
+                                })
+                              }
+                            >
+                              <Plus className="h-3.5 w-3.5" />
+                              Track
+                            </Button>
+                            <Button
+                              type="button"
+                              variant="outline"
+                              size="sm"
+                              onClick={() =>
+                                handlePrefillPlaybookFromDiscovery(
+                                  job.company,
+                                  job.title,
+                                  job.type === "Internship"
+                                    ? "startup_intern"
+                                    : "product_tech"
+                                )
+                              }
+                            >
+                              Prep Playbook
+                            </Button>
+                          </div>
+                        </div>
+                      ))}
+                    </div>
+                  )}
+                </CardContent>
+              </Card>
+            </div>
+          )}
+
+          {/* Verified Direct Portal Search Launchers + Branch Target Companies */}
+          <div className="grid gap-6 lg:grid-cols-12">
+            <Card className="lg:col-span-5">
+              <CardHeader>
+                <CardTitle className="text-base">
+                  Direct Job &amp; Internship Portals
+                </CardTitle>
+                <CardDescription className="text-xs">
+                  Pre-filtered live searches for &ldquo;{searchQuery}&rdquo; (
+                  {searchLocation || "India"})
+                </CardDescription>
+              </CardHeader>
+              <CardContent className="space-y-2.5">
+                {(
+                  searchResult?.portalLinks ??
+                  buildPortalLinks(searchQuery, searchType, searchLocation)
+                ).map((portal) => (
+                  <a
+                    key={portal.portal}
+                    href={portal.url}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="flex items-center justify-between gap-3 rounded-xl border border-slate-200 bg-slate-50/70 p-3.5 transition-colors hover:border-blue-300 hover:bg-electric-50/50"
+                  >
+                    <div className="min-w-0">
+                      <div className="flex items-center gap-2">
+                        <span className="text-xs font-bold text-navy-900">
+                          {portal.portal}
+                        </span>
+                        <Badge variant="secondary" className="text-[10px]">
+                          {portal.bestFor}
+                        </Badge>
+                      </div>
+                      <p className="mt-0.5 text-[11px] text-slate-600 truncate">
+                        {portal.subtitle}
+                      </p>
+                    </div>
+                    <ArrowUpRight className="h-4 w-4 text-electric-500 shrink-0" />
+                  </a>
+                ))}
+              </CardContent>
+            </Card>
+
+            <Card className="lg:col-span-7">
+              <CardHeader>
+                <CardTitle className="text-base">
+                  Top Hiring Companies for {activeBranch.code}
+                </CardTitle>
+                <CardDescription className="text-xs">
+                  Visit official careers portals, generate interview playbooks,
+                  or track companies in 1 click
+                </CardDescription>
+              </CardHeader>
+              <CardContent className="grid gap-3 sm:grid-cols-2">
+                {(
+                  searchResult?.targetCompanies ??
+                  getBranchTargetCompanies(branchId)
+                ).map((company) => (
+                  <div
+                    key={company.name}
+                    className="flex flex-col justify-between rounded-xl border border-slate-200 bg-white p-3.5 space-y-3"
+                  >
+                    <div>
+                      <div className="flex items-center justify-between gap-2">
+                        <h4 className="text-sm font-bold text-navy-900">
+                          {company.name}
+                        </h4>
+                        <a
+                          href={company.careersUrl}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="inline-flex items-center gap-1 text-[11px] font-semibold text-electric-500 hover:underline shrink-0"
+                        >
+                          Careers
+                          <ExternalLink className="h-3 w-3" />
+                        </a>
+                      </div>
+                      <p className="text-[11px] text-slate-500">
+                        {company.sector}
+                      </p>
+                      <div className="mt-2 flex flex-wrap gap-1">
+                        {company.typicalRoles.map((r) => (
+                          <Badge
+                            key={r}
+                            variant="outline"
+                            className="text-[10px]"
+                          >
+                            {r}
+                          </Badge>
+                        ))}
+                      </div>
+                    </div>
+
+                    <div className="flex items-center gap-2 pt-2 border-t border-slate-100">
+                      <Button
+                        type="button"
+                        variant="outline"
+                        size="sm"
+                        className="flex-1 text-xs"
+                        onClick={() =>
+                          handlePrefillPlaybookFromDiscovery(
+                            company.name,
+                            company.typicalRoles[0] ?? activeBranch.targetRoles[0],
+                            company.hiringTier
+                          )
+                        }
+                      >
+                        <Sparkles className="h-3 w-3 text-electric-500" />
+                        Playbook
+                      </Button>
+                      <Button
+                        type="button"
+                        variant="electric"
+                        size="sm"
+                        disabled={isSavingApp}
+                        className="flex-1 text-xs"
+                        onClick={() =>
+                          void handleTrackDiscoveredOpportunity({
+                            companyName: company.name,
+                            roleTitle:
+                              company.typicalRoles[0] ?? "Engineering Intern",
+                            driveType:
+                              company.hiringTier === "startup_intern"
+                                ? "internship"
+                                : "campus_drive",
+                            applicationUrl: company.careersUrl,
+                            notes: `Sector: ${company.sector}`,
+                          })
+                        }
+                      >
+                        <Plus className="h-3 w-3" />
+                        Track Drive
+                      </Button>
+                    </div>
+                  </div>
+                ))}
+              </CardContent>
+            </Card>
+          </div>
+        </TabsContent>
 
         {/* TAB 1: Company-Pattern Playbooks & Readiness Kits */}
         <TabsContent value="playbooks" className="space-y-6 pt-3">
