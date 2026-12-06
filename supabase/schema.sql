@@ -287,3 +287,68 @@ drop trigger if exists resumes_set_updated_at on public.resumes;
 create trigger resumes_set_updated_at
   before update on public.resumes
   for each row execute procedure public.set_updated_at();
+
+
+-- Phase 5: Engineering Mock Tests
+create table if not exists public.mock_test_attempts (
+  id uuid primary key default gen_random_uuid(),
+  user_id uuid not null references auth.users (id) on delete cascade,
+  title text not null check (char_length(trim(title)) between 1 and 160),
+  engineering_branch text not null,
+  test_category text not null check (
+    test_category in ('core_subjects', 'quantitative_aptitude', 'logical_verbal', 'full_placement')
+  ),
+  difficulty text not null check (
+    difficulty in ('foundation', 'placement_ready', 'advanced')
+  ),
+  topic_focus text not null default '',
+  status text not null default 'in_progress' check (
+    status in ('in_progress', 'completed')
+  ),
+  question_count integer not null check (question_count between 5 and 20),
+  duration_minutes integer not null check (duration_minutes between 5 and 45),
+  questions jsonb not null default '[]'::jsonb,
+  selected_answers jsonb not null default '{}'::jsonb,
+  correct_count integer,
+  score_percentage integer check (score_percentage is null or score_percentage between 0 and 100),
+  time_spent_seconds integer check (time_spent_seconds is null or time_spent_seconds >= 0),
+  topic_breakdown jsonb not null default '[]'::jsonb,
+  ai_study_plan text,
+  model_used text not null,
+  created_at timestamptz not null default now(),
+  completed_at timestamptz
+);
+
+create index if not exists idx_mock_test_attempts_user_created
+  on public.mock_test_attempts (user_id, created_at desc);
+
+alter table public.mock_test_attempts enable row level security;
+
+drop policy if exists "Students can view their own mock test attempts" on public.mock_test_attempts;
+create policy "Students can view their own mock test attempts"
+  on public.mock_test_attempts
+  for select
+  to authenticated
+  using ((select auth.uid()) = user_id);
+
+drop policy if exists "Students can insert their own mock test attempts" on public.mock_test_attempts;
+create policy "Students can insert their own mock test attempts"
+  on public.mock_test_attempts
+  for insert
+  to authenticated
+  with check ((select auth.uid()) = user_id);
+
+drop policy if exists "Students can update their own mock test attempts" on public.mock_test_attempts;
+create policy "Students can update their own mock test attempts"
+  on public.mock_test_attempts
+  for update
+  to authenticated
+  using ((select auth.uid()) = user_id)
+  with check ((select auth.uid()) = user_id);
+
+drop policy if exists "Students can delete their own mock test attempts" on public.mock_test_attempts;
+create policy "Students can delete their own mock test attempts"
+  on public.mock_test_attempts
+  for delete
+  to authenticated
+  using ((select auth.uid()) = user_id);

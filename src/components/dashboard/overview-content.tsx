@@ -8,6 +8,7 @@ import {
   Award,
   BookOpen,
   Calendar,
+  ClipboardCheck,
   Compass,
   FileText,
   Info,
@@ -43,7 +44,7 @@ import {
 
 export interface DashboardActivityItem {
   id: string;
-  kind: "communication" | "interview" | "resume";
+  kind: "communication" | "interview" | "resume" | "test";
   title: string;
   score: number | null;
   status: "completed" | "in_progress";
@@ -55,24 +56,32 @@ interface OverviewContentProps {
   recentSessions?: DashboardActivityItem[];
 }
 
+function combineMetric(a: number, b: number): number {
+  if (a > 0 && b > 0) return Math.round((a + b) / 2);
+  return a || b;
+}
+
 function buildDimensions(
   branchId: string,
   communicationAvg: number,
   interviewAvg: number,
-  resumeAvg: number
+  resumeAvg: number,
+  testAvg: number
 ): CompetencyDimension[] {
+  const combinedTechnical = combineMetric(interviewAvg, testAvg);
+
   if (branchId === "cse-it") {
     return [
       {
         label: "Data Structures, Algorithms & Coding",
         targetWeight: 90,
-        currentBaseline: interviewAvg,
+        currentBaseline: combinedTechnical,
         description: "Problem-solving speed, edge cases, and complexity analysis.",
       },
       {
         label: "CS Fundamentals & System Design",
         targetWeight: 82,
-        currentBaseline: interviewAvg,
+        currentBaseline: combinedTechnical,
         description: "OS, DBMS, Networks, and clean service architecture.",
       },
       {
@@ -94,7 +103,7 @@ function buildDimensions(
     {
       label: "Core Engineering Fundamentals",
       targetWeight: 88,
-      currentBaseline: interviewAvg,
+      currentBaseline: combinedTechnical,
       description: "Branch domain theory, standards, and practical problem solving.",
     },
     {
@@ -112,7 +121,7 @@ function buildDimensions(
     {
       label: "Aptitude & Placement Readiness",
       targetWeight: 80,
-      currentBaseline: resumeAvg,
+      currentBaseline: combineMetric(resumeAvg, testAvg),
       description: "Quantitative reasoning, ATS resume quality, and role alignment.",
     },
   ];
@@ -141,6 +150,9 @@ export function OverviewContent({
   const scoredResumes = recentSessions.filter(
     (s) => s.kind === "resume" && typeof s.score === "number"
   );
+  const completedTests = recentSessions.filter(
+    (s) => s.kind === "test" && s.status === "completed" && typeof s.score === "number"
+  );
 
   const communicationAvg =
     completedComm.length > 0
@@ -166,7 +178,20 @@ export function OverviewContent({
         )
       : 0;
 
-  const scoredAll = [...completedComm, ...completedInterviews, ...scoredResumes];
+  const testAvg =
+    completedTests.length > 0
+      ? Math.round(
+          completedTests.reduce((sum, s) => sum + (s.score ?? 0), 0) /
+            completedTests.length
+        )
+      : 0;
+
+  const scoredAll = [
+    ...completedComm,
+    ...completedInterviews,
+    ...scoredResumes,
+    ...completedTests,
+  ];
   const overallAvg =
     scoredAll.length > 0
       ? Math.round(
@@ -176,12 +201,16 @@ export function OverviewContent({
       : null;
 
   const completedTotal =
-    completedComm.length + completedInterviews.length + scoredResumes.length;
+    completedComm.length +
+    completedInterviews.length +
+    scoredResumes.length +
+    completedTests.length;
   const dimensions = buildDimensions(
     activeBranch.id,
     communicationAvg,
     interviewAvg,
-    resumeAvg
+    resumeAvg,
+    testAvg
   );
 
   return (
@@ -279,7 +308,7 @@ export function OverviewContent({
                 ? `Across ${completedTotal} evaluated session${
                     completedTotal === 1 ? "" : "s"
                   }`
-                : "Complete a Coach, Interview, or Resume audit to score"}
+                : "Complete a Coach, Interview, Resume, or Test to score"}
             </p>
           </CardContent>
         </Card>
@@ -297,8 +326,8 @@ export function OverviewContent({
             </div>
             <p className="mt-1 text-xs text-slate-500">
               {completedTotal > 0
-                ? `${completedComm.length} coach • ${completedInterviews.length} interview • ${scoredResumes.length} resume`
-                : "Coach, Interview & Resume Builder live"}
+                ? `${completedComm.length} coach • ${completedInterviews.length} int • ${scoredResumes.length} CV • ${completedTests.length} test`
+                : "Coach, Interview, Resume & Tests live"}
             </p>
           </CardContent>
         </Card>
@@ -329,10 +358,10 @@ export function OverviewContent({
           </CardHeader>
           <CardContent>
             <div className="text-2xl font-bold text-navy-900 font-mono">
-              Phase 4
+              Phase 5
             </div>
             <p className="mt-1 text-xs text-slate-500">
-              Coach, Mock Interview &amp; Resume Builder live
+              Coach, Interview, Resume &amp; Mock Tests live
             </p>
           </CardContent>
         </Card>
@@ -446,7 +475,9 @@ export function OverviewContent({
                           ? "/dashboard/mock-interview"
                           : session.kind === "resume"
                             ? "/dashboard/resume-builder"
-                            : "/dashboard/communication-coach"
+                            : session.kind === "test"
+                              ? "/dashboard/mock-tests"
+                              : "/dashboard/communication-coach"
                       }
                       className="flex items-center justify-between gap-3 rounded-xl border border-slate-200 bg-slate-50/60 p-3 transition-colors hover:border-blue-200 hover:bg-electric-50/40"
                     >
@@ -455,6 +486,8 @@ export function OverviewContent({
                           <Video className="h-4 w-4 text-electric-500 shrink-0" />
                         ) : session.kind === "resume" ? (
                           <FileText className="h-4 w-4 text-electric-500 shrink-0" />
+                        ) : session.kind === "test" ? (
+                          <ClipboardCheck className="h-4 w-4 text-electric-500 shrink-0" />
                         ) : (
                           <Mic className="h-4 w-4 text-electric-500 shrink-0" />
                         )}
@@ -516,7 +549,7 @@ export function OverviewContent({
               Platform Modules
             </h3>
             <p className="text-sm text-slate-600">
-              Launch active modules or inspect upcoming Phase 5–9 roadmaps.
+              Launch active modules or inspect upcoming Phase 6–9 roadmaps.
             </p>
           </div>
           <Button variant="outline" size="sm" asChild>

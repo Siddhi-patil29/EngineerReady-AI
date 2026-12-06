@@ -2,7 +2,7 @@
 
 An AI-powered career development and placement readiness platform built for engineering students across every major branch (CSE/IT, AI & Data Science, ECE, Electrical, Mechanical, Civil, and Chemical).
 
-## Features (Phases 1–4 Active)
+## Features (Phases 1–5 Active)
 
 ### Active Modules & Foundation
 - **Premium SaaS Landing Page (`/`)**: Navigation bar, Hero section with interactive branch preview, 8-module Platform Architecture section, How It Works workflow, Multi-discipline Engineering Branches explorer, CTA section, and Footer.
@@ -11,9 +11,9 @@ An AI-powered career development and placement readiness platform built for engi
 - **Module 1 — AI Communication Coach (`/dashboard/communication-coach`)**: Branch-specific technical & STAR prompts, voice dictation via Gemini audio transcription, server-side Gemini API (`gemini-3.5-flash-lite`) structured rubric scoring (Clarity, Structure, Technical Precision), executive rewrite, and session history persisted to `public.communication_sessions` with RLS.
 - **Module 2 — AI Mock Interview (`/dashboard/mock-interview`)**: Multi-turn 1-on-1 video interview stage with branch-tailored AI interviewer, custom self-practice questions (optional custom-only or AI follow-up blend), voice dictation, turn-by-turn feedback, final hire-readiness scorecard, and persistence in `public.mock_interviews` with RLS.
 - **Module 3 — AI Resume and CV Builder (`/dashboard/resume-builder`)**: Multi-version engineering CV editor with branch-specific starters, live print-ready ATS preview (`Export PDF`), Gemini ATS scorecard, missing keyword insights, 1-click AI summary polish & bullet rewrites, and persistence in `public.resumes` with RLS.
+- **Module 4 — Engineering Mock Tests (`/dashboard/mock-tests`)**: Timed branch-core, quantitative aptitude, logical/verbal, and full placement assessments generated via Gemini, live countdown timer & question navigator, server-graded topic accuracy breakdown, AI study prescription, and persistence in `public.mock_test_attempts` with RLS.
 
-### Planned Platform Modules (Phases 5–9)
-4. **Engineering Mock Tests** — Timed aptitude and core branch subject assessments
+### Planned Platform Modules (Phases 6–9)
 5. **Career Roadmap** — Semester-by-semester preparation milestones
 6. **Job and Placement Preparation** — Company-pattern playbooks and pipeline tracking
 7. **Performance Analytics** — Composite readiness index and topic mastery trends

@@ -19,7 +19,7 @@ export default async function DashboardPage() {
   if (user.isAuthenticated && user.userId) {
     const supabase = await createClient();
     if (supabase) {
-      const [commRes, intRes, resumeRes] = await Promise.all([
+      const [commRes, intRes, resumeRes, testRes] = await Promise.all([
         supabase
           .from("communication_sessions")
           .select("id, prompt_title, overall_score, created_at")
@@ -37,6 +37,12 @@ export default async function DashboardPage() {
           .select("id, title, ats_score, updated_at")
           .eq("user_id", user.userId)
           .order("updated_at", { ascending: false })
+          .limit(20),
+        supabase
+          .from("mock_test_attempts")
+          .select("id, title, score_percentage, status, created_at")
+          .eq("user_id", user.userId)
+          .order("created_at", { ascending: false })
           .limit(20),
       ]);
 
@@ -75,6 +81,22 @@ export default async function DashboardPage() {
             score: typeof row.ats_score === "number" ? row.ats_score : null,
             status: typeof row.ats_score === "number" ? "completed" : "in_progress",
             created_at: row.updated_at,
+          });
+        }
+      }
+
+      if (Array.isArray(testRes.data)) {
+        for (const row of testRes.data) {
+          recentSessions.push({
+            id: row.id,
+            kind: "test",
+            title: `Mock Test: ${row.title}`,
+            score:
+              typeof row.score_percentage === "number"
+                ? row.score_percentage
+                : null,
+            status: row.status === "completed" ? "completed" : "in_progress",
+            created_at: row.created_at,
           });
         }
       }

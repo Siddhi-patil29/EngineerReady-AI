@@ -86,8 +86,8 @@ export const PLATFORM_MODULES: PlatformModule[] = [
       "Branch core subject assessments (CSE to Civil)",
       "Accuracy vs. speed breakdown per topic",
     ],
-    phaseLabel: "Phase 5",
-    status: "planned",
+    phaseLabel: "Phase 5 • Live",
+    status: "live",
     iconName: "ClipboardCheck",
   },
   {
