@@ -15,7 +15,8 @@ import {
 } from "lucide-react";
 import { createClient } from "@/lib/supabase/client";
 import { isSupabaseConfigured } from "@/lib/supabase/config";
-import { ENGINEERING_BRANCHES } from "@/data/branches";
+import { resolveBranch } from "@/data/branches";
+import { BranchSelect } from "@/components/shared/branch-select";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -54,9 +55,9 @@ export function AuthForm({
   const isSignup = mode === "signup";
   const supabaseReady = isSupabaseConfigured();
 
-  const initialBranch = ENGINEERING_BRANCHES.some((b) => b.id === defaultBranch)
-    ? (defaultBranch as string)
-    : "cse-it";
+  const initialBranch = defaultBranch
+    ? resolveBranch(defaultBranch).id
+    : "cse";
 
   const [fullName, setFullName] = useState("");
   const [email, setEmail] = useState("");
@@ -344,18 +345,11 @@ export function AuthForm({
           <div className="grid gap-4 sm:grid-cols-2">
             <div className="space-y-1.5">
               <Label htmlFor="branch">Engineering Branch</Label>
-              <Select value={branch} onValueChange={setBranch}>
-                <SelectTrigger id="branch">
-                  <SelectValue placeholder="Select branch" />
-                </SelectTrigger>
-                <SelectContent>
-                  {ENGINEERING_BRANCHES.map((b) => (
-                    <SelectItem key={b.id} value={b.id}>
-                      {b.code} — {b.shortName}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
+              <BranchSelect
+                id="branch"
+                value={branch}
+                onValueChange={setBranch}
+              />
             </div>
 
             <div className="space-y-1.5">

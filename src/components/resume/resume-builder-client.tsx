@@ -26,7 +26,8 @@ import {
   Wand2,
   X,
 } from "lucide-react";
-import { ENGINEERING_BRANCHES } from "@/data/branches";
+import { resolveBranch } from "@/data/branches";
+import { BranchSelect } from "@/components/shared/branch-select";
 import type {
   ResumeAccentColor,
   ResumeAtsFeedback,
@@ -96,9 +97,7 @@ interface ResumeBuilderClientProps {
 }
 
 function createStarterState(user: DashboardUserSummary) {
-  const branch =
-    ENGINEERING_BRANCHES.find((b) => b.id === user.branchId) ??
-    ENGINEERING_BRANCHES[0];
+  const branch = resolveBranch(user.branchId);
   return {
     id: null as string | null,
     title: `${branch.code} Placement Resume`,
@@ -1378,18 +1377,11 @@ export function ResumeBuilderClient({
                     </div>
                     <div className="space-y-1.5">
                       <Label htmlFor="res-branch">Engineering Branch</Label>
-                      <Select value={branchId} onValueChange={setBranchId}>
-                        <SelectTrigger id="res-branch">
-                          <SelectValue />
-                        </SelectTrigger>
-                        <SelectContent>
-                          {ENGINEERING_BRANCHES.map((b) => (
-                            <SelectItem key={b.id} value={b.id}>
-                              {b.code} — {b.shortName}
-                            </SelectItem>
-                          ))}
-                        </SelectContent>
-                      </Select>
+                      <BranchSelect
+                        id="res-branch"
+                        value={branchId}
+                        onValueChange={setBranchId}
+                      />
                     </div>
                   </div>
 

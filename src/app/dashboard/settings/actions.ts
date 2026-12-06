@@ -2,7 +2,7 @@
 
 import { revalidatePath } from "next/cache";
 import { createClient } from "@/lib/supabase/server";
-import { ENGINEERING_BRANCHES } from "@/data/branches";
+import { resolveBranch } from "@/data/branches";
 
 export interface ProfileActionResult {
   ok: boolean;
@@ -43,15 +43,14 @@ export async function updateStudentProfileAction(formData: {
     };
   }
 
-  const validBranch = ENGINEERING_BRANCHES.some(
-    (b) => b.id === formData.engineeringBranch
-  );
-  if (!validBranch) {
+  const rawBranch = formData.engineeringBranch.trim();
+  if (rawBranch.length < 2 || rawBranch.length > 80) {
     return {
       ok: false,
-      message: "Please select a valid engineering branch.",
+      message: "Please select or enter a valid engineering branch (2–80 characters).",
     };
   }
+  const branchId = resolveBranch(rawBranch).id;
 
   const year = Number(formData.graduationYear);
   if (!Number.isInteger(year) || year < 2020 || year > 2040) {
@@ -68,7 +67,7 @@ export async function updateStudentProfileAction(formData: {
       id: user.id,
       full_name: trimmedName,
       email: user.email ?? "",
-      engineering_branch: formData.engineeringBranch,
+      engineering_branch: branchId,
       graduation_year: year,
       target_role: trimmedRole || null,
     },

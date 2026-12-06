@@ -21,7 +21,8 @@ import {
   Trash2,
   XCircle,
 } from "lucide-react";
-import { ENGINEERING_BRANCHES } from "@/data/branches";
+import { resolveBranch } from "@/data/branches";
+import { BranchSelect } from "@/components/shared/branch-select";
 import type { DashboardUserSummary } from "@/components/dashboard/topbar";
 import type {
   MockTestCategory,
@@ -120,11 +121,7 @@ export function MockTestsClient({
   geminiConfigured,
   initialAttempts,
 }: MockTestsClientProps) {
-  const defaultBranch = ENGINEERING_BRANCHES.some((b) => b.id === user.branchId)
-    ? user.branchId
-    : "cse-it";
-
-  const [branchId, setBranchId] = useState(defaultBranch);
+  const [branchId, setBranchId] = useState(resolveBranch(user.branchId).id);
   const [testCategory, setTestCategory] =
     useState<MockTestCategory>("core_subjects");
   const [difficulty, setDifficulty] =
@@ -160,9 +157,7 @@ export function MockTestsClient({
 
   const autoSubmitTriggeredRef = useRef<string | null>(null);
 
-  const activeBranch =
-    ENGINEERING_BRANCHES.find((b) => b.id === branchId) ??
-    ENGINEERING_BRANCHES[0];
+  const activeBranch = resolveBranch(branchId);
 
   const loadAttemptIntoState = useCallback((attempt: MockTestAttemptRecord) => {
     setActiveAttempt(attempt);
@@ -491,18 +486,11 @@ export function MockTestsClient({
                   <div className="grid gap-4 sm:grid-cols-2">
                     <div className="space-y-1.5">
                       <Label htmlFor="test-branch">Engineering Branch</Label>
-                      <Select value={branchId} onValueChange={setBranchId}>
-                        <SelectTrigger id="test-branch">
-                          <SelectValue />
-                        </SelectTrigger>
-                        <SelectContent>
-                          {ENGINEERING_BRANCHES.map((b) => (
-                            <SelectItem key={b.id} value={b.id}>
-                              {b.code} — {b.shortName}
-                            </SelectItem>
-                          ))}
-                        </SelectContent>
-                      </Select>
+                      <BranchSelect
+                        id="test-branch"
+                        value={branchId}
+                        onValueChange={setBranchId}
+                      />
                     </div>
 
                     <div className="space-y-1.5">

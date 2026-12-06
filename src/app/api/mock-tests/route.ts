@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { createClient } from "@/lib/supabase/server";
-import { ENGINEERING_BRANCHES } from "@/data/branches";
+import { resolveBranch } from "@/data/branches";
 import { GEMINI_COACH_MODEL, isGeminiConfigured } from "@/lib/gemini/client";
 import {
   generateMockTestWithGemini,
@@ -133,15 +133,17 @@ export async function POST(request: Request) {
       );
     }
 
-    const branchId =
-      typeof body.engineeringBranch === "string" ? body.engineeringBranch : "";
-    const branch = ENGINEERING_BRANCHES.find((b) => b.id === branchId);
-    if (!branch) {
+    const rawBranch =
+      typeof body.engineeringBranch === "string"
+        ? body.engineeringBranch.trim()
+        : "";
+    if (rawBranch.length < 2 || rawBranch.length > 80) {
       return NextResponse.json(
-        { error: "Invalid engineering branch." },
+        { error: "Please select or enter a valid engineering branch." },
         { status: 400 }
       );
     }
+    const branch = resolveBranch(rawBranch);
 
     const testCategory =
       typeof body.testCategory === "string" &&
@@ -330,9 +332,7 @@ export async function POST(request: Request) {
       ? Math.max(0, Math.min(maxSeconds, Math.round(rawTime)))
       : 0;
 
-    const branch =
-      ENGINEERING_BRANCHES.find((b) => b.id === existing.engineering_branch) ??
-      ENGINEERING_BRANCHES[0];
+    const branch = resolveBranch(existing.engineering_branch);
 
     const aiStudyPlan = await generateTestDiagnosticWithGemini({
       branchName: branch.name,

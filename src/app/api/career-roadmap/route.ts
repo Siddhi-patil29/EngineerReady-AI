@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { createClient } from "@/lib/supabase/server";
-import { ENGINEERING_BRANCHES } from "@/data/branches";
+import { resolveBranch } from "@/data/branches";
 import { isGeminiConfigured } from "@/lib/gemini/client";
 import {
   computeRoadmapCompletion,
@@ -112,15 +112,17 @@ export async function POST(request: Request) {
       );
     }
 
-    const branchId =
-      typeof body.engineeringBranch === "string" ? body.engineeringBranch : "";
-    const branch = ENGINEERING_BRANCHES.find((b) => b.id === branchId);
-    if (!branch) {
+    const rawBranch =
+      typeof body.engineeringBranch === "string"
+        ? body.engineeringBranch.trim()
+        : "";
+    if (rawBranch.length < 2 || rawBranch.length > 80) {
       return NextResponse.json(
-        { error: "Invalid engineering branch." },
+        { error: "Please select or enter a valid engineering branch." },
         { status: 400 }
       );
     }
+    const branch = resolveBranch(rawBranch);
 
     const targetRole =
       typeof body.targetRole === "string" && body.targetRole.trim()

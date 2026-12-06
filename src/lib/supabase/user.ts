@@ -7,7 +7,7 @@ export async function getDashboardUser(): Promise<DashboardUserSummary> {
     isAuthenticated: false,
     fullName: "Engineering Student",
     email: null,
-    branchId: "cse-it",
+    branchId: "cse",
     graduationYear: 2027,
     targetRole: null,
   };
@@ -34,7 +34,7 @@ export async function getDashboardUser(): Promise<DashboardUserSummary> {
     const fallbackBranch =
       typeof metadata.engineering_branch === "string"
         ? metadata.engineering_branch
-        : "cse-it";
+        : "cse";
     const fallbackYear =
       typeof metadata.graduation_year === "number"
         ? metadata.graduation_year

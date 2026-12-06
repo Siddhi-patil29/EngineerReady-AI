@@ -71,7 +71,7 @@ export function HeroSection() {
               </div>
               <div className="flex items-center gap-2 text-xs font-medium text-slate-600">
                 <Cpu className="h-4 w-4 text-electric-500 shrink-0" />
-                <span>7+ Engineering Branches</span>
+                <span>10+ Engineering Branches</span>
               </div>
               <div className="flex items-center gap-2 text-xs font-medium text-slate-600">
                 <ShieldCheck className="h-4 w-4 text-electric-500 shrink-0" />

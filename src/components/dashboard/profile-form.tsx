@@ -4,7 +4,8 @@ import { useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { AlertCircle, CheckCircle2, Loader2, Save } from "lucide-react";
-import { ENGINEERING_BRANCHES } from "@/data/branches";
+import { resolveBranch } from "@/data/branches";
+import { BranchSelect } from "@/components/shared/branch-select";
 import type { DashboardUserSummary } from "@/components/dashboard/topbar";
 import { updateStudentProfileAction } from "@/app/dashboard/settings/actions";
 import { Button } from "@/components/ui/button";
@@ -27,11 +28,7 @@ interface ProfileFormProps {
 export function ProfileForm({ user }: ProfileFormProps) {
   const router = useRouter();
   const [fullName, setFullName] = useState(user.fullName);
-  const [branch, setBranch] = useState(
-    ENGINEERING_BRANCHES.some((b) => b.id === user.branchId)
-      ? user.branchId
-      : "cse-it"
-  );
+  const [branch, setBranch] = useState(resolveBranch(user.branchId).id);
   const [graduationYear, setGraduationYear] = useState(
     String(user.graduationYear || 2027)
   );
@@ -146,18 +143,11 @@ export function ProfileForm({ user }: ProfileFormProps) {
       <div className="grid gap-4 sm:grid-cols-2">
         <div className="space-y-1.5">
           <Label htmlFor="profile-branch">Engineering Branch</Label>
-          <Select value={branch} onValueChange={setBranch}>
-            <SelectTrigger id="profile-branch">
-              <SelectValue />
-            </SelectTrigger>
-            <SelectContent>
-              {ENGINEERING_BRANCHES.map((b) => (
-                <SelectItem key={b.id} value={b.id}>
-                  {b.code} — {b.shortName}
-                </SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
+          <BranchSelect
+            id="profile-branch"
+            value={branch}
+            onValueChange={setBranch}
+          />
         </div>
 
         <div className="space-y-1.5">

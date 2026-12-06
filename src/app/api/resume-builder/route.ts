@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { createClient } from "@/lib/supabase/server";
-import { ENGINEERING_BRANCHES } from "@/data/branches";
+import { resolveBranch } from "@/data/branches";
 import { isGeminiConfigured } from "@/lib/gemini/client";
 import {
   analyzeResumeWithGemini,
@@ -154,14 +154,8 @@ export async function POST(request: Request) {
   const resumeId =
     typeof body.id === "string" && body.id.trim() ? body.id.trim() : null;
 
-  const branchId = sanitizeString(body.engineeringBranch, 40) || "cse-it";
-  const branch = ENGINEERING_BRANCHES.find((b) => b.id === branchId);
-  if (!branch) {
-    return NextResponse.json(
-      { error: "Invalid engineering branch." },
-      { status: 400 }
-    );
-  }
+  const branchId = sanitizeString(body.engineeringBranch, 80) || "cse";
+  const branch = resolveBranch(branchId);
 
   const targetRole =
     sanitizeString(body.targetRole, 120) ||

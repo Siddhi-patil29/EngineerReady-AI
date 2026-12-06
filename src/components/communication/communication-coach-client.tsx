@@ -18,7 +18,8 @@ import {
   Sparkles,
   Trash2,
 } from "lucide-react";
-import { ENGINEERING_BRANCHES } from "@/data/branches";
+import { resolveBranch } from "@/data/branches";
+import { BranchSelect } from "@/components/shared/branch-select";
 import {
   COMMUNICATION_PROMPTS,
   getPromptsForBranch,
@@ -100,11 +101,7 @@ export function CommunicationCoachClient({
   savedResumes = [],
 }: CommunicationCoachClientProps) {
   const router = useRouter();
-  const [branchId, setBranchId] = useState(
-    ENGINEERING_BRANCHES.some((b) => b.id === user.branchId)
-      ? user.branchId
-      : "cse-it"
-  );
+  const [branchId, setBranchId] = useState(resolveBranch(user.branchId).id);
   const [showAllPrompts, setShowAllPrompts] = useState(false);
   const [useCustomPrompt, setUseCustomPrompt] = useState(false);
 
@@ -585,18 +582,11 @@ export function CommunicationCoachClient({
           <Label htmlFor="coach-branch" className="text-xs uppercase tracking-wider text-slate-500">
             Engineering Track
           </Label>
-          <Select value={branchId} onValueChange={setBranchId}>
-            <SelectTrigger id="coach-branch">
-              <SelectValue />
-            </SelectTrigger>
-            <SelectContent>
-              {ENGINEERING_BRANCHES.map((b) => (
-                <SelectItem key={b.id} value={b.id}>
-                  {b.code} — {b.shortName}
-                </SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
+          <BranchSelect
+            id="coach-branch"
+            value={branchId}
+            onValueChange={setBranchId}
+          />
         </div>
       </div>
 

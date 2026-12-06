@@ -18,8 +18,9 @@ import {
   Target,
   Video,
 } from "lucide-react";
-import { ENGINEERING_BRANCHES } from "@/data/branches";
+import { resolveBranch } from "@/data/branches";
 import { PLATFORM_MODULES } from "@/data/modules";
+import { BranchSelect } from "@/components/shared/branch-select";
 import { ModuleIcon } from "@/components/shared/module-icon";
 import {
   ReadinessChart,
@@ -35,13 +36,6 @@ import {
   CardHeader,
   CardTitle,
 } from "@/components/ui/card";
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@/components/ui/select";
 
 export interface DashboardActivityItem {
   id: string;
@@ -72,7 +66,11 @@ function buildDimensions(
 ): CompetencyDimension[] {
   const combinedTechnical = combineMetric(interviewAvg, testAvg);
 
-  if (branchId === "cse-it") {
+  if (
+    branchId === "cse" ||
+    branchId === "it" ||
+    branchId === "cse-it"
+  ) {
     return [
       {
         label: "Data Structures, Algorithms & Coding",
@@ -134,14 +132,10 @@ export function OverviewContent({
   recentSessions = [],
 }: OverviewContentProps) {
   const [selectedBranchId, setSelectedBranchId] = useState(
-    ENGINEERING_BRANCHES.some((b) => b.id === user.branchId)
-      ? user.branchId
-      : "cse-it"
+    resolveBranch(user.branchId).id
   );
 
-  const activeBranch =
-    ENGINEERING_BRANCHES.find((b) => b.id === selectedBranchId) ??
-    ENGINEERING_BRANCHES[0];
+  const activeBranch = resolveBranch(selectedBranchId);
 
   const completedComm = recentSessions.filter(
     (s) => s.kind === "communication" && typeof s.score === "number"
@@ -286,21 +280,11 @@ export function OverviewContent({
           >
             Active Engineering Track
           </label>
-          <Select
+          <BranchSelect
+            id="dashboard-branch-select"
             value={selectedBranchId}
             onValueChange={setSelectedBranchId}
-          >
-            <SelectTrigger id="dashboard-branch-select">
-              <SelectValue />
-            </SelectTrigger>
-            <SelectContent>
-              {ENGINEERING_BRANCHES.map((branch) => (
-                <SelectItem key={branch.id} value={branch.id}>
-                  {branch.code} — {branch.shortName}
-                </SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
+          />
         </div>
       </div>
 

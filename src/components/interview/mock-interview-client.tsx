@@ -17,7 +17,8 @@ import {
   Trash2,
   Video,
 } from "lucide-react";
-import { ENGINEERING_BRANCHES } from "@/data/branches";
+import { resolveBranch } from "@/data/branches";
+import { BranchSelect } from "@/components/shared/branch-select";
 import type {
   InterviewDifficulty,
   InterviewTurn,
@@ -97,12 +98,8 @@ export function MockInterviewClient({
   savedResumes = [],
 }: MockInterviewClientProps) {
   const router = useRouter();
-  const defaultBranch = ENGINEERING_BRANCHES.some((b) => b.id === user.branchId)
-    ? user.branchId
-    : "cse-it";
-  const initialBranchObj =
-    ENGINEERING_BRANCHES.find((b) => b.id === defaultBranch) ??
-    ENGINEERING_BRANCHES[0];
+  const initialBranchObj = resolveBranch(user.branchId);
+  const defaultBranch = initialBranchObj.id;
 
   const [branchId, setBranchId] = useState(defaultBranch);
   const [interviewType, setInterviewType] = useState<InterviewType>("mixed");
@@ -132,8 +129,8 @@ export function MockInterviewClient({
 
   function handleBranchChange(nextId: string) {
     setBranchId(nextId);
-    const branch = ENGINEERING_BRANCHES.find((b) => b.id === nextId);
-    if (branch && !user.targetRole) {
+    const branch = resolveBranch(nextId);
+    if (!user.targetRole) {
       setTargetRole(branch.targetRoles[0] ?? "Graduate Engineer");
     }
   }
@@ -362,18 +359,11 @@ export function MockInterviewClient({
                   <div className="grid gap-4 sm:grid-cols-2">
                     <div className="space-y-1.5">
                       <Label htmlFor="int-branch">Engineering Branch</Label>
-                      <Select value={branchId} onValueChange={handleBranchChange}>
-                        <SelectTrigger id="int-branch">
-                          <SelectValue />
-                        </SelectTrigger>
-                        <SelectContent>
-                          {ENGINEERING_BRANCHES.map((b) => (
-                            <SelectItem key={b.id} value={b.id}>
-                              {b.code} — {b.shortName}
-                            </SelectItem>
-                          ))}
-                        </SelectContent>
-                      </Select>
+                      <BranchSelect
+                        id="int-branch"
+                        value={branchId}
+                        onValueChange={handleBranchChange}
+                      />
                     </div>
 
                     <div className="space-y-1.5">
