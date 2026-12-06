@@ -2,15 +2,15 @@
 
 An AI-powered career development and placement readiness platform built for engineering students across every major branch (CSE/IT, AI & Data Science, ECE, Electrical, Mechanical, Civil, and Chemical).
 
-## Features (Phase 1 Foundation & Roadmap)
+## Features (Phase 1 & Phase 2 Active)
 
-### Included in Phase 1
+### Active Modules & Foundation
 - **Premium SaaS Landing Page (`/`)**: Navigation bar, Hero section with interactive branch preview, 8-module Platform Architecture section, How It Works workflow, Multi-discipline Engineering Branches explorer, CTA section, and Footer.
-- **Authentication Interfaces (`/login`, `/signup`, `/auth/callback`)**: Email/password login and branch-aware student signup backed by Supabase Auth, with clear setup guidance when environment variables are not yet configured.
-- **Student Dashboard UI (`/dashboard`)**: Responsive desktop sidebar and mobile drawer navigation, active engineering branch switcher, baseline Competency Blueprint chart, honest empty states, Profile & Settings status page (`/dashboard/settings`), and dedicated module roadmap views (`/dashboard/[module]`).
+- **Full Supabase Authentication & Profile Persistence (`/login`, `/signup`, `/forgot-password`, `/reset-password`, `/auth/callback`)**: Email/password login, branch-aware signup, password recovery flow, and editable student profile persisted to `public.student_profiles`.
+- **Student Dashboard UI (`/dashboard`, `/dashboard/settings`)**: Responsive desktop sidebar and mobile drawer navigation, active engineering branch switcher, Competency Blueprint chart synced to live session data, and server-side integration status checks.
+- **Module 1 — AI Communication Coach (`/dashboard/communication-coach`)**: Branch-specific technical & STAR prompts, optional browser voice dictation, server-side Gemini API (`gemini-2.5-flash`) structured rubric scoring (Clarity, Structure, Technical Precision), executive rewrite, and session history persisted to `public.communication_sessions` with RLS.
 
-### Planned Platform Modules (Phases 2–9)
-1. **AI Communication Coach** — Technical articulation, STAR structure, and clarity diagnostics
+### Planned Platform Modules (Phases 3–9)
 2. **AI Mock Interview** — Branch-specific technical and behavioral interviews
 3. **AI Resume and CV Builder** — ATS-focused engineering resume authoring & review
 4. **Engineering Mock Tests** — Timed aptitude and core branch subject assessments

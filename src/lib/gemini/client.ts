@@ -1,0 +1,185 @@
+import { GoogleGenAI, Type } from "@google/genai";
+
+export const GEMINI_COACH_MODEL = "gemini-2.5-flash";
+
+export function isGeminiConfigured(): boolean {
+  const key = process.env.GEMINI_API_KEY;
+  if (!key) return false;
+  const trimmed = key.trim();
+  if (!trimmed || trimmed.includes("your-gemini-api-key")) {
+    return false;
+  }
+  return true;
+}
+
+export interface TextMetrics {
+  wordCount: number;
+  fillerWordCount: number;
+}
+
+const FILLER_PATTERNS = [
+  /\bum+\b/gi,
+  /\buh+\b/gi,
+  /\berm+\b/gi,
+  /\byou know\b/gi,
+  /\bkind of\b/gi,
+  /\bsort of\b/gi,
+  /\bbasically\b/gi,
+  /\bactually\b/gi,
+  /\bliterally\b/gi,
+  /\blike\b/gi,
+];
+
+export function countWordsAndFillers(text: string): TextMetrics {
+  const trimmed = text.trim();
+  const wordCount = trimmed ? trimmed.split(/\s+/).length : 0;
+
+  let fillerWordCount = 0;
+  for (const pattern of FILLER_PATTERNS) {
+    const matches = trimmed.match(pattern);
+    if (matches) {
+      fillerWordCount += matches.length;
+    }
+  }
+
+  return { wordCount, fillerWordCount };
+}
+
+export interface CommunicationEvaluationInput {
+  branchName: string;
+  branchCode: string;
+  promptCategory: string;
+  promptTitle: string;
+  promptQuestion: string;
+  studentResponse: string;
+  targetRole?: string | null;
+}
+
+export interface CommunicationEvaluationResult {
+  clarityScore: number;
+  structureScore: number;
+  technicalPrecisionScore: number;
+  overallScore: number;
+  coachSummary: string;
+  strengths: string[];
+  improvements: string[];
+  improvedRewrite: string;
+  modelUsed: string;
+}
+
+function clampScore(value: unknown): number {
+  const num = typeof value === "number" ? value : Number(value);
+  if (!Number.isFinite(num)) return 0;
+  return Math.max(0, Math.min(100, Math.round(num)));
+}
+
+function normalizeList(items: unknown, fallback: string): string[] {
+  if (!Array.isArray(items)) return [fallback];
+  const cleaned = items
+    .map((item) => (typeof item === "string" ? item.trim() : ""))
+    .filter(Boolean)
+    .slice(0, 5);
+  return cleaned.length > 0 ? cleaned : [fallback];
+}
+
+export async function evaluateCommunicationWithGemini(
+  input: CommunicationEvaluationInput
+): Promise<CommunicationEvaluationResult> {
+  if (!isGeminiConfigured()) {
+    throw new Error("GEMINI_NOT_CONFIGURED");
+  }
+
+  const ai = new GoogleGenAI({ apiKey: process.env.GEMINI_API_KEY!.trim() });
+
+  const systemInstruction = `You are a senior engineering hiring manager and technical communication coach evaluating an engineering student's interview response.
+Be constructive, specific, and grounded strictly in what the student actually wrote.
+Never invent metrics or project achievements that the student did not mention—if metrics are missing, point out where quantifiable metrics would strengthen the answer and use placeholders like [X%] in the improved rewrite when needed.
+Evaluate along three dimensions (0 to 100):
+- clarityScore: conciseness, logical flow, absence of rambling or vague filler.
+- structureScore: clear framing (e.g., STAR for behavioral, Problem -> Approach -> Tradeoff -> Result for technical pitches).
+- technicalPrecisionScore: accurate engineering terminology, concrete constraints, and domain rigor for ${input.branchName} (${input.branchCode}).
+Compute overallScore as a balanced weighted summary (0 to 100).`;
+
+  const userPrompt = `Engineering Branch: ${input.branchName} (${input.branchCode})
+Target Role: ${input.targetRole || "Entry-level Engineer / Intern"}
+Category: ${input.promptCategory}
+Prompt Title: ${input.promptTitle}
+Question Asked: ${input.promptQuestion}
+
+Student Response:
+"""
+${input.studentResponse}
+"""
+
+Provide an honest rubric evaluation, 2-4 specific strengths, 2-4 high-leverage improvements, a concise 2-sentence executive summary, and a polished model rewrite of the student's response.`;
+
+  const response = await ai.models.generateContent({
+    model: GEMINI_COACH_MODEL,
+    contents: userPrompt,
+    config: {
+      systemInstruction,
+      temperature: 0.3,
+      responseMimeType: "application/json",
+      responseSchema: {
+        type: Type.OBJECT,
+        properties: {
+          clarityScore: { type: Type.INTEGER },
+          structureScore: { type: Type.INTEGER },
+          technicalPrecisionScore: { type: Type.INTEGER },
+          overallScore: { type: Type.INTEGER },
+          coachSummary: { type: Type.STRING },
+          strengths: {
+            type: Type.ARRAY,
+            items: { type: Type.STRING },
+          },
+          improvements: {
+            type: Type.ARRAY,
+            items: { type: Type.STRING },
+          },
+          improvedRewrite: { type: Type.STRING },
+        },
+        required: [
+          "clarityScore",
+          "structureScore",
+          "technicalPrecisionScore",
+          "overallScore",
+          "coachSummary",
+          "strengths",
+          "improvements",
+          "improvedRewrite",
+        ],
+      },
+    },
+  });
+
+  const rawText = response.text;
+  if (!rawText) {
+    throw new Error("Empty response returned by Gemini API.");
+  }
+
+  const parsed = JSON.parse(rawText) as Record<string, unknown>;
+
+  return {
+    clarityScore: clampScore(parsed.clarityScore),
+    structureScore: clampScore(parsed.structureScore),
+    technicalPrecisionScore: clampScore(parsed.technicalPrecisionScore),
+    overallScore: clampScore(parsed.overallScore),
+    coachSummary:
+      typeof parsed.coachSummary === "string" && parsed.coachSummary.trim()
+        ? parsed.coachSummary.trim()
+        : "Evaluation completed.",
+    strengths: normalizeList(
+      parsed.strengths,
+      "Demonstrated willingness to tackle the technical prompt."
+    ),
+    improvements: normalizeList(
+      parsed.improvements,
+      "Add concrete engineering constraints and measurable results."
+    ),
+    improvedRewrite:
+      typeof parsed.improvedRewrite === "string" && parsed.improvedRewrite.trim()
+        ? parsed.improvedRewrite.trim()
+        : input.studentResponse.trim(),
+    modelUsed: GEMINI_COACH_MODEL,
+  };
+}

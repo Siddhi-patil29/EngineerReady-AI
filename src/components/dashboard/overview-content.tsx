@@ -11,6 +11,7 @@ import {
   Compass,
   Info,
   Layers,
+  Mic,
   Target,
 } from "lucide-react";
 import { ENGINEERING_BRANCHES } from "@/data/branches";
@@ -38,38 +39,53 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 
-interface OverviewContentProps {
-  user: DashboardUserSummary;
+export interface DashboardActivityItem {
+  id: string;
+  prompt_title: string;
+  prompt_category: string;
+  overall_score: number;
+  created_at: string;
 }
 
-const BRANCH_WEIGHTS: Record<string, CompetencyDimension[]> = {
-  "cse-it": [
-    {
-      label: "Data Structures, Algorithms & Coding",
-      targetWeight: 90,
-      currentBaseline: 0,
-      description: "Problem-solving speed, edge cases, and complexity analysis.",
-    },
-    {
-      label: "CS Fundamentals & System Design",
-      targetWeight: 82,
-      currentBaseline: 0,
-      description: "OS, DBMS, Networks, and clean service architecture.",
-    },
-    {
-      label: "Technical Communication & STAR",
-      targetWeight: 78,
-      currentBaseline: 0,
-      description: "Explaining tradeoffs and project ownership clearly.",
-    },
-    {
-      label: "ATS Resume & Project Impact",
-      targetWeight: 85,
-      currentBaseline: 0,
-      description: "Quantified outcomes, repo hygiene, and keyword match.",
-    },
-  ],
-  default: [
+interface OverviewContentProps {
+  user: DashboardUserSummary;
+  recentSessions?: DashboardActivityItem[];
+}
+
+function buildDimensions(
+  branchId: string,
+  communicationAvg: number
+): CompetencyDimension[] {
+  if (branchId === "cse-it") {
+    return [
+      {
+        label: "Data Structures, Algorithms & Coding",
+        targetWeight: 90,
+        currentBaseline: 0,
+        description: "Problem-solving speed, edge cases, and complexity analysis.",
+      },
+      {
+        label: "CS Fundamentals & System Design",
+        targetWeight: 82,
+        currentBaseline: 0,
+        description: "OS, DBMS, Networks, and clean service architecture.",
+      },
+      {
+        label: "Technical Communication & STAR",
+        targetWeight: 78,
+        currentBaseline: communicationAvg,
+        description: "Explaining tradeoffs and project ownership clearly.",
+      },
+      {
+        label: "ATS Resume & Project Impact",
+        targetWeight: 85,
+        currentBaseline: 0,
+        description: "Quantified outcomes, repo hygiene, and keyword match.",
+      },
+    ];
+  }
+
+  return [
     {
       label: "Core Engineering Fundamentals",
       targetWeight: 88,
@@ -85,7 +101,7 @@ const BRANCH_WEIGHTS: Record<string, CompetencyDimension[]> = {
     {
       label: "Technical Communication & Interview Clarity",
       targetWeight: 76,
-      currentBaseline: 0,
+      currentBaseline: communicationAvg,
       description: "Structured defense of design choices and behavioral responses.",
     },
     {
@@ -94,10 +110,13 @@ const BRANCH_WEIGHTS: Record<string, CompetencyDimension[]> = {
       currentBaseline: 0,
       description: "Quantitative reasoning, ATS resume quality, and role alignment.",
     },
-  ],
-};
+  ];
+}
 
-export function OverviewContent({ user }: OverviewContentProps) {
+export function OverviewContent({
+  user,
+  recentSessions = [],
+}: OverviewContentProps) {
   const [selectedBranchId, setSelectedBranchId] = useState(
     ENGINEERING_BRANCHES.some((b) => b.id === user.branchId)
       ? user.branchId
@@ -108,8 +127,16 @@ export function OverviewContent({ user }: OverviewContentProps) {
     ENGINEERING_BRANCHES.find((b) => b.id === selectedBranchId) ??
     ENGINEERING_BRANCHES[0];
 
-  const dimensions =
-    BRANCH_WEIGHTS[activeBranch.id] ?? BRANCH_WEIGHTS.default;
+  const completedCount = recentSessions.length;
+  const communicationAvg =
+    completedCount > 0
+      ? Math.round(
+          recentSessions.reduce((sum, s) => sum + s.overall_score, 0) /
+            completedCount
+        )
+      : 0;
+
+  const dimensions = buildDimensions(activeBranch.id, communicationAvg);
 
   return (
     <div className="space-y-6">
@@ -120,14 +147,11 @@ export function OverviewContent({ user }: OverviewContentProps) {
             <Info className="h-5 w-5 text-electric-500 shrink-0 mt-0.5" />
             <div>
               <p className="text-sm font-semibold text-navy-900">
-                You are viewing the Phase 1 Student Dashboard UI in Preview Mode
+                You are viewing the Student Dashboard UI in Preview Mode
               </p>
               <p className="mt-0.5 text-xs text-slate-600">
-                Sign in or connect Supabase in{" "}
-                <code className="font-mono bg-white px-1 py-0.5 rounded border border-blue-100">
-                  .env.local
-                </code>{" "}
-                to save your profile and track future assessment sessions.
+                Sign in or create an account to save your engineering branch
+                profile and unlock live AI Communication Coach evaluations.
               </p>
             </div>
           </div>
@@ -152,6 +176,11 @@ export function OverviewContent({ user }: OverviewContentProps) {
             <span className="text-xs font-medium text-slate-500">
               Class of {user.graduationYear}
             </span>
+            {user.targetRole && (
+              <Badge variant="secondary" className="text-[11px]">
+                Target: {user.targetRole}
+              </Badge>
+            )}
           </div>
           <h2 className="text-2xl font-bold tracking-tight text-navy-900">
             Welcome, {user.fullName}
@@ -186,21 +215,25 @@ export function OverviewContent({ user }: OverviewContentProps) {
         </div>
       </div>
 
-      {/* Baseline KPI Strip (Honest 0 / Starter States) */}
+      {/* KPI Strip */}
       <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
         <Card>
           <CardHeader className="flex flex-row items-center justify-between pb-2">
             <CardDescription className="text-xs font-semibold uppercase tracking-wider text-slate-500">
-              Readiness Score
+              Communication Avg
             </CardDescription>
             <Target className="h-4 w-4 text-electric-500" />
           </CardHeader>
           <CardContent>
             <div className="text-2xl font-bold text-navy-900 font-mono">
-              -- / 100
+              {completedCount > 0 ? `${communicationAvg} / 100` : "-- / 100"}
             </div>
             <p className="mt-1 text-xs text-slate-500">
-              Baseline pending first diagnostic module
+              {completedCount > 0
+                ? `Across ${completedCount} evaluated coaching session${
+                    completedCount === 1 ? "" : "s"
+                  }`
+                : "Complete a Communication Coach drill to score"}
             </p>
           </CardContent>
         </Card>
@@ -213,9 +246,13 @@ export function OverviewContent({ user }: OverviewContentProps) {
             <Activity className="h-4 w-4 text-electric-500" />
           </CardHeader>
           <CardContent>
-            <div className="text-2xl font-bold text-navy-900 font-mono">0</div>
+            <div className="text-2xl font-bold text-navy-900 font-mono">
+              {completedCount}
+            </div>
             <p className="mt-1 text-xs text-slate-500">
-              Coaching & mock interviews launch in Phases 2–3
+              {completedCount > 0
+                ? "Saved in your Supabase profile"
+                : "AI Communication Coach is live now"}
             </p>
           </CardContent>
         </Card>
@@ -232,7 +269,7 @@ export function OverviewContent({ user }: OverviewContentProps) {
               {activeBranch.targetRoles.length}
             </div>
             <p className="mt-1 text-xs text-slate-500 truncate">
-              {activeBranch.targetRoles[0]} & more
+              {activeBranch.targetRoles[0]} &amp; more
             </p>
           </CardContent>
         </Card>
@@ -240,16 +277,16 @@ export function OverviewContent({ user }: OverviewContentProps) {
         <Card>
           <CardHeader className="flex flex-row items-center justify-between pb-2">
             <CardDescription className="text-xs font-semibold uppercase tracking-wider text-slate-500">
-              Platform Foundation
+              Active Release
             </CardDescription>
             <Layers className="h-4 w-4 text-electric-500" />
           </CardHeader>
           <CardContent>
             <div className="text-2xl font-bold text-navy-900 font-mono">
-              Phase 1
+              Phase 2
             </div>
             <p className="mt-1 text-xs text-slate-500">
-              8 module routes wired & ready for rollout
+              Auth + AI Communication Coach live
             </p>
           </CardContent>
         </Card>
@@ -270,7 +307,9 @@ export function OverviewContent({ user }: OverviewContentProps) {
                 </CardDescription>
               </div>
               <Badge variant="outline" className="font-mono text-[11px]">
-                0% Recorded
+                {completedCount > 0
+                  ? `${communicationAvg}% Comm Avg`
+                  : "0% Recorded"}
               </Badge>
             </div>
           </CardHeader>
@@ -311,7 +350,7 @@ export function OverviewContent({ user }: OverviewContentProps) {
 
               <div>
                 <p className="text-xs font-semibold uppercase tracking-wider text-slate-500 mb-2">
-                  Tools & Standards
+                  Tools &amp; Standards
                 </p>
                 <div className="flex flex-wrap gap-1.5">
                   {activeBranch.toolsAndStandards.map((tool) => (
@@ -336,25 +375,66 @@ export function OverviewContent({ user }: OverviewContentProps) {
             </CardContent>
           </Card>
 
-          {/* Honest Empty State for Recent Activity */}
+          {/* Recent Activity */}
           <Card>
             <CardHeader>
-              <div className="flex items-center gap-2">
-                <Calendar className="h-4 w-4 text-electric-500" />
-                <CardTitle className="text-lg">Recent Activity</CardTitle>
+              <div className="flex items-center justify-between gap-2">
+                <div className="flex items-center gap-2">
+                  <Calendar className="h-4 w-4 text-electric-500" />
+                  <CardTitle className="text-lg">Recent Activity</CardTitle>
+                </div>
+                <Link
+                  href="/dashboard/communication-coach"
+                  className="text-xs font-semibold text-electric-500 hover:underline"
+                >
+                  Open Coach
+                </Link>
               </div>
             </CardHeader>
             <CardContent>
-              <div className="flex flex-col items-center justify-center rounded-xl border border-dashed border-slate-200 bg-slate-50/60 px-4 py-8 text-center">
-                <Compass className="h-8 w-8 text-slate-400 mb-2.5" />
-                <p className="text-sm font-semibold text-navy-900">
-                  No practice sessions recorded yet
-                </p>
-                <p className="mt-1 max-w-xs text-xs text-slate-500 leading-relaxed">
-                  As AI coaching, mock interviews, and mock tests are enabled in
-                  upcoming phases, your session history will appear here.
-                </p>
-              </div>
+              {recentSessions.length > 0 ? (
+                <div className="space-y-2.5">
+                  {recentSessions.slice(0, 4).map((session) => (
+                    <Link
+                      key={session.id}
+                      href="/dashboard/communication-coach"
+                      className="flex items-center justify-between gap-3 rounded-xl border border-slate-200 bg-slate-50/60 p-3 transition-colors hover:border-blue-200 hover:bg-electric-50/40"
+                    >
+                      <div className="flex items-center gap-2.5 min-w-0">
+                        <Mic className="h-4 w-4 text-electric-500 shrink-0" />
+                        <div className="min-w-0">
+                          <p className="text-xs font-semibold text-navy-900 truncate">
+                            {session.prompt_title}
+                          </p>
+                          <p className="text-[11px] text-slate-500">
+                            {new Date(session.created_at).toLocaleDateString()}
+                          </p>
+                        </div>
+                      </div>
+                      <Badge variant="electric" className="font-mono shrink-0">
+                        {session.overall_score}/100
+                      </Badge>
+                    </Link>
+                  ))}
+                </div>
+              ) : (
+                <div className="flex flex-col items-center justify-center rounded-xl border border-dashed border-slate-200 bg-slate-50/60 px-4 py-7 text-center">
+                  <Compass className="h-8 w-8 text-slate-400 mb-2.5" />
+                  <p className="text-sm font-semibold text-navy-900">
+                    No practice sessions recorded yet
+                  </p>
+                  <p className="mt-1 max-w-xs text-xs text-slate-500 leading-relaxed">
+                    Start your first AI Communication Coach drill to benchmark
+                    clarity, structure, and technical precision.
+                  </p>
+                  <Button variant="electric" size="sm" className="mt-4" asChild>
+                    <Link href="/dashboard/communication-coach">
+                      Start Communication Drill
+                      <ArrowRight className="h-3.5 w-3.5" />
+                    </Link>
+                  </Button>
+                </div>
+              )}
             </CardContent>
           </Card>
         </div>
@@ -368,12 +448,12 @@ export function OverviewContent({ user }: OverviewContentProps) {
               Platform Modules
             </h3>
             <p className="text-sm text-slate-600">
-              Navigate any module below to review its Phase roadmap and
-              capabilities.
+              Launch active Phase 2 modules or inspect upcoming Phase 3–9
+              roadmaps.
             </p>
           </div>
           <Button variant="outline" size="sm" asChild>
-            <Link href="/dashboard/settings">Profile & Environment Status</Link>
+            <Link href="/dashboard/settings">Profile &amp; Environment Status</Link>
           </Button>
         </div>
 
@@ -389,7 +469,10 @@ export function OverviewContent({ user }: OverviewContentProps) {
                   <div className="flex h-10 w-10 items-center justify-center rounded-lg bg-electric-50 text-electric-500 border border-blue-100 group-hover:bg-electric-500 group-hover:text-white transition-colors">
                     <ModuleIcon name={mod.iconName} className="h-5 w-5" />
                   </div>
-                  <Badge variant="secondary" className="font-mono text-[11px]">
+                  <Badge
+                    variant={mod.status === "live" ? "success" : "secondary"}
+                    className="font-mono text-[11px]"
+                  >
                     {mod.phaseLabel}
                   </Badge>
                 </div>
@@ -402,7 +485,7 @@ export function OverviewContent({ user }: OverviewContentProps) {
               </div>
 
               <div className="mt-4 pt-3 border-t border-slate-100 flex items-center justify-between text-xs font-semibold text-navy-900 group-hover:text-electric-500">
-                <span>Open module</span>
+                <span>{mod.status === "live" ? "Launch coach" : "Open module"}</span>
                 <ArrowRight className="h-3.5 w-3.5 transition-transform group-hover:translate-x-0.5" />
               </div>
             </Link>

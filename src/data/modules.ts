@@ -1,4 +1,4 @@
-export type ModuleStatus = "foundation" | "planned";
+export type ModuleStatus = "live" | "planned";
 
 export interface PlatformModule {
   slug: string;
@@ -35,8 +35,8 @@ export const PLATFORM_MODULES: PlatformModule[] = [
       "Clarity, pacing, and tone diagnostics",
       "Branch-specific project pitch practice",
     ],
-    phaseLabel: "Phase 2",
-    status: "planned",
+    phaseLabel: "Phase 2 • Live",
+    status: "live",
     iconName: "Mic",
   },
   {

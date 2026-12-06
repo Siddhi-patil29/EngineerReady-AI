@@ -102,3 +102,60 @@ drop trigger if exists on_auth_user_created on auth.users;
 create trigger on_auth_user_created
   after insert on auth.users
   for each row execute procedure public.handle_new_student();
+
+
+-- Phase 2: AI Communication Coach sessions
+create table if not exists public.communication_sessions (
+  id uuid primary key default gen_random_uuid(),
+  user_id uuid not null references auth.users (id) on delete cascade,
+  engineering_branch text not null,
+  prompt_category text not null check (
+    prompt_category in (
+      'project_pitch',
+      'technical_explanation',
+      'behavioral_star',
+      'system_tradeoff'
+    )
+  ),
+  prompt_title text not null check (char_length(trim(prompt_title)) between 1 and 200),
+  prompt_question text not null check (char_length(trim(prompt_question)) between 1 and 2000),
+  student_response text not null check (char_length(trim(student_response)) between 10 and 8000),
+  word_count integer not null default 0 check (word_count >= 0),
+  filler_word_count integer not null default 0 check (filler_word_count >= 0),
+  clarity_score integer not null check (clarity_score between 0 and 100),
+  structure_score integer not null check (structure_score between 0 and 100),
+  technical_precision_score integer not null check (technical_precision_score between 0 and 100),
+  overall_score integer not null check (overall_score between 0 and 100),
+  strengths text[] not null default '{}',
+  improvements text[] not null default '{}',
+  improved_rewrite text not null,
+  coach_summary text not null,
+  model_used text not null,
+  created_at timestamptz not null default now()
+);
+
+create index if not exists idx_communication_sessions_user_created
+  on public.communication_sessions (user_id, created_at desc);
+
+alter table public.communication_sessions enable row level security;
+
+drop policy if exists "Students can view their own communication sessions" on public.communication_sessions;
+create policy "Students can view their own communication sessions"
+  on public.communication_sessions
+  for select
+  to authenticated
+  using ((select auth.uid()) = user_id);
+
+drop policy if exists "Students can insert their own communication sessions" on public.communication_sessions;
+create policy "Students can insert their own communication sessions"
+  on public.communication_sessions
+  for insert
+  to authenticated
+  with check ((select auth.uid()) = user_id);
+
+drop policy if exists "Students can delete their own communication sessions" on public.communication_sessions;
+create policy "Students can delete their own communication sessions"
+  on public.communication_sessions
+  for delete
+  to authenticated
+  using ((select auth.uid()) = user_id);

@@ -81,10 +81,14 @@ export function SidebarNav({ onNavigate }: SidebarNavProps) {
                       "rounded px-1.5 py-0.5 font-mono text-[10px]",
                       isActive
                         ? "bg-white/20 text-white"
-                        : "bg-white/5 text-slate-400"
+                        : mod.status === "live"
+                          ? "bg-emerald-500/20 text-emerald-300"
+                          : "bg-white/5 text-slate-400"
                     )}
                   >
-                    {mod.phaseLabel.replace("Phase ", "P")}
+                    {mod.status === "live"
+                      ? "LIVE"
+                      : mod.phaseLabel.replace("Phase ", "P")}
                   </span>
                 </Link>
               );
@@ -113,16 +117,16 @@ export function SidebarNav({ onNavigate }: SidebarNavProps) {
         </div>
       </div>
 
-      {/* Phase 1 Status Card */}
+      {/* Phase 2 Status Card */}
       <div className="border-t border-white/10 p-4">
         <div className="rounded-xl border border-white/10 bg-navy-800/80 p-3.5">
           <div className="flex items-center gap-2 text-xs font-semibold text-white">
             <Sparkles className="h-3.5 w-3.5 text-electric-400" />
-            Phase 1 Foundation
+            Phase 2 Active
           </div>
           <p className="mt-1 text-[11px] leading-relaxed text-slate-400">
-            Dashboard shell, auth & branch tracks are active. AI modules roll out
-            sequentially in Phases 2–9.
+            Auth, profile persistence &amp; AI Communication Coach are live.
+            Modules 2–8 roll out in Phases 3–9.
           </p>
           <Link
             href="/"

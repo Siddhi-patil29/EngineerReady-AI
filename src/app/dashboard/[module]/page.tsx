@@ -14,7 +14,9 @@ import {
 } from "@/components/ui/card";
 
 export function generateStaticParams() {
-  return PLATFORM_MODULES.map((mod) => ({ module: mod.slug }));
+  return PLATFORM_MODULES.filter(
+    (mod) => mod.status === "planned"
+  ).map((mod) => ({ module: mod.slug }));
 }
 
 export async function generateMetadata({

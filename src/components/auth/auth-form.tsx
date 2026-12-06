@@ -224,7 +224,16 @@ export function AuthForm({ mode, defaultBranch }: AuthFormProps) {
         <div className="space-y-1.5">
           <div className="flex items-center justify-between">
             <Label htmlFor="password">Password</Label>
-            <span className="text-[11px] text-slate-400">Min. 8 characters</span>
+            {isSignup ? (
+              <span className="text-[11px] text-slate-400">Min. 8 characters</span>
+            ) : (
+              <Link
+                href="/forgot-password"
+                className="text-[11px] font-semibold text-electric-500 hover:underline"
+              >
+                Forgot password?
+              </Link>
+            )}
           </div>
           <div className="relative">
             <Input

@@ -12,11 +12,13 @@ import { Sheet, SheetContent, SheetTitle, SheetTrigger } from "@/components/ui/s
 import { SidebarNav } from "@/components/dashboard/sidebar-nav";
 
 export interface DashboardUserSummary {
+  userId: string | null;
   isAuthenticated: boolean;
   fullName: string;
   email: string | null;
   branchId: string;
   graduationYear: number;
+  targetRole: string | null;
 }
 
 interface TopbarProps {

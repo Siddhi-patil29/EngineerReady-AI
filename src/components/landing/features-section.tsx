@@ -74,7 +74,10 @@ export function FeaturesSection() {
                   <div className="flex h-11 w-11 items-center justify-center rounded-xl bg-electric-50 text-electric-500 border border-blue-100 transition-colors group-hover:bg-electric-500 group-hover:text-white">
                     <ModuleIcon name={mod.iconName} className="h-5 w-5" />
                   </div>
-                  <Badge variant="secondary" className="text-[11px] font-mono">
+                  <Badge
+                    variant={mod.status === "live" ? "success" : "secondary"}
+                    className="text-[11px] font-mono"
+                  >
                     {mod.phaseLabel}
                   </Badge>
                 </div>
@@ -103,7 +106,7 @@ export function FeaturesSection() {
                   ))}
                 </ul>
                 <span className="inline-flex items-center gap-1 text-xs font-semibold text-navy-900 group-hover:text-electric-500">
-                  View module roadmap
+                  {mod.status === "live" ? "Open live module" : "View module roadmap"}
                   <ArrowUpRight className="h-3.5 w-3.5 transition-transform group-hover:translate-x-0.5 group-hover:-translate-y-0.5" />
                 </span>
               </div>
