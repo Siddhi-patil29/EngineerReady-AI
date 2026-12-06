@@ -8,7 +8,7 @@ An AI-powered career development and placement readiness platform built for engi
 - **Premium SaaS Landing Page (`/`)**: Navigation bar, Hero section with interactive branch preview, 8-module Platform Architecture section, How It Works workflow, Multi-discipline Engineering Branches explorer, CTA section, and Footer.
 - **Full Supabase Authentication & Profile Persistence (`/login`, `/signup`, `/forgot-password`, `/reset-password`, `/auth/callback`)**: Email/password login, branch-aware signup, password recovery flow, and editable student profile persisted to `public.student_profiles`.
 - **Student Dashboard UI (`/dashboard`, `/dashboard/settings`)**: Responsive desktop sidebar and mobile drawer navigation, active engineering branch switcher, Competency Blueprint chart synced to live session data, and server-side integration status checks.
-- **Module 1 — AI Communication Coach (`/dashboard/communication-coach`)**: Branch-specific technical & STAR prompts, optional browser voice dictation, server-side Gemini API (`gemini-2.5-flash`) structured rubric scoring (Clarity, Structure, Technical Precision), executive rewrite, and session history persisted to `public.communication_sessions` with RLS.
+- **Module 1 — AI Communication Coach (`/dashboard/communication-coach`)**: Branch-specific technical & STAR prompts, optional browser voice dictation, server-side Gemini API (`gemini-3.5-flash-lite`) structured rubric scoring (Clarity, Structure, Technical Precision), executive rewrite, and session history persisted to `public.communication_sessions` with RLS.
 
 ### Planned Platform Modules (Phases 3–9)
 2. **AI Mock Interview** — Branch-specific technical and behavioral interviews

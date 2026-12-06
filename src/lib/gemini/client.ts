@@ -1,6 +1,6 @@
 import { GoogleGenAI, Type } from "@google/genai";
 
-export const GEMINI_COACH_MODEL = "gemini-2.5-flash";
+export const GEMINI_COACH_MODEL = "gemini-3.5-flash-lite";
 
 export function isGeminiConfigured(): boolean {
   const key = process.env.GEMINI_API_KEY;
@@ -123,10 +123,22 @@ Provide an honest rubric evaluation, 2-4 specific strengths, 2-4 high-leverage i
       responseSchema: {
         type: Type.OBJECT,
         properties: {
-          clarityScore: { type: Type.INTEGER },
-          structureScore: { type: Type.INTEGER },
-          technicalPrecisionScore: { type: Type.INTEGER },
-          overallScore: { type: Type.INTEGER },
+          clarityScore: {
+            type: Type.INTEGER,
+            description: "Clarity score on a 0 to 100 integer scale.",
+          },
+          structureScore: {
+            type: Type.INTEGER,
+            description: "Structure score on a 0 to 100 integer scale.",
+          },
+          technicalPrecisionScore: {
+            type: Type.INTEGER,
+            description: "Technical precision score on a 0 to 100 integer scale.",
+          },
+          overallScore: {
+            type: Type.INTEGER,
+            description: "Overall communication score on a 0 to 100 integer scale.",
+          },
           coachSummary: { type: Type.STRING },
           strengths: {
             type: Type.ARRAY,
