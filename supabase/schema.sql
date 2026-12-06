@@ -579,9 +579,75 @@ create policy "Students can insert their own analytics snapshots"
   to authenticated
   with check ((select auth.uid()) = user_id);
 
+drop trigger if exists analytics_snapshots_set_updated_at on public.analytics_snapshots;
+
 drop policy if exists "Students can delete their own analytics snapshots" on public.analytics_snapshots;
 create policy "Students can delete their own analytics snapshots"
   on public.analytics_snapshots
   for delete
   to authenticated
   using ((select auth.uid()) = user_id);
+
+
+-- Phase 9: AI Career Mentor (Persistent Context-Aware Advisory Threads)
+create table if not exists public.career_mentor_threads (
+  id uuid primary key default gen_random_uuid(),
+  user_id uuid not null references auth.users (id) on delete cascade,
+  title text not null check (char_length(trim(title)) between 1 and 160),
+  engineering_branch text not null,
+  topic_mode text not null default 'general' check (
+    topic_mode in (
+      'general',
+      'electives_projects',
+      'internship_offer',
+      'higher_studies_vs_job',
+      'career_pivot'
+    )
+  ),
+  target_role text not null default '',
+  context_summary text not null default '',
+  messages jsonb not null default '[]'::jsonb,
+  pinned_takeaways jsonb not null default '[]'::jsonb,
+  model_used text not null,
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now()
+);
+
+create index if not exists idx_career_mentor_threads_user_updated
+  on public.career_mentor_threads (user_id, updated_at desc);
+
+alter table public.career_mentor_threads enable row level security;
+
+drop policy if exists "Students can view their own career mentor threads" on public.career_mentor_threads;
+create policy "Students can view their own career mentor threads"
+  on public.career_mentor_threads
+  for select
+  to authenticated
+  using ((select auth.uid()) = user_id);
+
+drop policy if exists "Students can insert their own career mentor threads" on public.career_mentor_threads;
+create policy "Students can insert their own career mentor threads"
+  on public.career_mentor_threads
+  for insert
+  to authenticated
+  with check ((select auth.uid()) = user_id);
+
+drop policy if exists "Students can update their own career mentor threads" on public.career_mentor_threads;
+create policy "Students can update their own career mentor threads"
+  on public.career_mentor_threads
+  for update
+  to authenticated
+  using ((select auth.uid()) = user_id)
+  with check ((select auth.uid()) = user_id);
+
+drop policy if exists "Students can delete their own career mentor threads" on public.career_mentor_threads;
+create policy "Students can delete their own career mentor threads"
+  on public.career_mentor_threads
+  for delete
+  to authenticated
+  using ((select auth.uid()) = user_id);
+
+drop trigger if exists career_mentor_threads_set_updated_at on public.career_mentor_threads;
+create trigger career_mentor_threads_set_updated_at
+  before update on public.career_mentor_threads
+  for each row execute procedure public.set_updated_at();

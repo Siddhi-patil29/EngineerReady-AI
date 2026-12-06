@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { ArrowLeft, CheckCircle2, Clock, Lock } from "lucide-react";
-import { getModuleBySlug, PLATFORM_MODULES } from "@/data/modules";
+import { getModuleBySlug } from "@/data/modules";
 import { ModuleIcon } from "@/components/shared/module-icon";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -12,12 +12,6 @@ import {
   CardHeader,
   CardTitle,
 } from "@/components/ui/card";
-
-export function generateStaticParams() {
-  return PLATFORM_MODULES.filter(
-    (mod) => mod.status === "planned"
-  ).map((mod) => ({ module: mod.slug }));
-}
 
 export async function generateMetadata({
   params,

@@ -357,10 +357,10 @@ export function OverviewContent({
           </CardHeader>
           <CardContent>
             <div className="text-2xl font-bold text-navy-900 font-mono">
-              Phase 8
+              Phase 9
             </div>
             <p className="mt-1 text-xs text-slate-500">
-              Modules 1–7 incl. Analytics live
+              All 8 platform modules live
             </p>
           </CardContent>
         </Card>
@@ -564,8 +564,8 @@ export function OverviewContent({
               Platform Modules
             </h3>
             <p className="text-sm text-slate-600">
-              Launch active modules or inspect the upcoming Phase 9 AI Career
-              Mentor roadmap.
+              Launch any of the 8 live AI readiness, analytics, and career
+              mentorship modules.
             </p>
           </div>
           <Button variant="outline" size="sm" asChild>

@@ -154,8 +154,8 @@ export const PLATFORM_MODULES: PlatformModule[] = [
       "Project ideation & portfolio review prompts",
       "Internship & job offer decision frameworks",
     ],
-    phaseLabel: "Phase 9",
-    status: "planned",
+    phaseLabel: "Phase 9 • Live",
+    status: "live",
     iconName: "Compass",
   },
 ];
