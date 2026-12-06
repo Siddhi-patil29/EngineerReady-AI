@@ -107,7 +107,8 @@
     width: 100%;
     border: none !important;
     box-shadow: none !important;
-    padding: 0 !important;
     margin: 0 !important;
+    -webkit-print-color-adjust: exact;
+    print-color-adjust: exact;
   }
 }

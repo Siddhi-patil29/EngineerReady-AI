@@ -4,12 +4,56 @@ import { ENGINEERING_BRANCHES } from "@/data/branches";
 import { isGeminiConfigured } from "@/lib/gemini/client";
 import {
   analyzeResumeWithGemini,
+  suggestResumeContentWithGemini,
+  type ResumeAccentColor,
   type ResumeContactInfo,
   type ResumeEducationItem,
   type ResumeExperienceItem,
+  type ResumeFontOption,
   type ResumeProjectItem,
   type ResumeSkillGroup,
+  type ResumeSuggestField,
+  type ResumeTemplateId,
 } from "@/lib/gemini/resume";
+
+const VALID_TEMPLATES = new Set<ResumeTemplateId>([
+  "classic-ats",
+  "modern-sidebar",
+  "minimal-tech",
+  "executive-serif",
+]);
+
+const VALID_FONTS = new Set<ResumeFontOption>([
+  "jakarta",
+  "inter",
+  "serif",
+  "mono-tech",
+]);
+
+const VALID_ACCENTS = new Set<ResumeAccentColor>([
+  "navy",
+  "electric",
+  "teal",
+  "slate",
+]);
+
+const VALID_SUGGEST_FIELDS = new Set<ResumeSuggestField>([
+  "summary",
+  "skills",
+  "project_bullets",
+  "experience_bullets",
+]);
+
+function sanitizePhotoDataUrl(value: unknown): string {
+  if (typeof value !== "string") return "";
+  const trimmed = value.trim();
+  if (trimmed.length > 220_000) return "";
+  return /^data:image\/(jpeg|jpg|png|webp);base64,[A-Za-z0-9+/=]+$/.test(
+    trimmed
+  )
+    ? trimmed
+    : "";
+}
 
 function sanitizeString(value: unknown, maxLen = 500): string {
   return typeof value === "string" ? value.trim().slice(0, maxLen) : "";
@@ -86,7 +130,12 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: "Invalid JSON payload." }, { status: 400 });
   }
 
-  const action = body.action === "analyze" ? "analyze" : "save";
+  const action =
+    body.action === "analyze"
+      ? "analyze"
+      : body.action === "suggest"
+        ? "suggest"
+        : "save";
   const resumeId =
     typeof body.id === "string" && body.id.trim() ? body.id.trim() : null;
 
@@ -114,6 +163,17 @@ export async function POST(request: Request) {
     location: sanitizeString(rawContact.location, 120),
     linkedin: sanitizeString(rawContact.linkedin, 200),
     githubOrPortfolio: sanitizeString(rawContact.githubOrPortfolio, 200),
+    photoDataUrl: sanitizePhotoDataUrl(rawContact.photoDataUrl),
+    showPhoto: Boolean(rawContact.showPhoto),
+    templateId: VALID_TEMPLATES.has(rawContact.templateId as ResumeTemplateId)
+      ? (rawContact.templateId as ResumeTemplateId)
+      : "classic-ats",
+    fontFamily: VALID_FONTS.has(rawContact.fontFamily as ResumeFontOption)
+      ? (rawContact.fontFamily as ResumeFontOption)
+      : "jakarta",
+    accentColor: VALID_ACCENTS.has(rawContact.accentColor as ResumeAccentColor)
+      ? (rawContact.accentColor as ResumeAccentColor)
+      : "navy",
   };
 
   const education: ResumeEducationItem[] = Array.isArray(body.education)
@@ -169,6 +229,55 @@ export async function POST(request: Request) {
         .filter(Boolean)
         .slice(0, 10)
     : [];
+
+  if (action === "suggest") {
+    if (!isGeminiConfigured()) {
+      return NextResponse.json(
+        {
+          code: "GEMINI_NOT_CONFIGURED",
+          error: "GEMINI_API_KEY is not configured on the server.",
+        },
+        { status: 503 }
+      );
+    }
+
+    const field = body.field;
+    if (
+      typeof field !== "string" ||
+      !VALID_SUGGEST_FIELDS.has(field as ResumeSuggestField)
+    ) {
+      return NextResponse.json(
+        { error: "Invalid AI suggestion target field." },
+        { status: 400 }
+      );
+    }
+
+    const focusIdx =
+      typeof body.itemIndex === "number" && Number.isInteger(body.itemIndex)
+        ? Math.max(0, body.itemIndex)
+        : 0;
+
+    try {
+      const suggestion = await suggestResumeContentWithGemini({
+        field: field as ResumeSuggestField,
+        branchName: branch.name,
+        branchCode: branch.code,
+        targetRole,
+        currentSummary: summary,
+        skills,
+        projects,
+        projectFocus: projects[focusIdx],
+        experienceFocus: experience[focusIdx],
+        jobDescription: sanitizeString(body.jobDescription, 1500),
+      });
+      return NextResponse.json({ suggestion });
+    } catch {
+      return NextResponse.json(
+        { error: "Gemini suggestion failed. Please retry shortly." },
+        { status: 502 }
+      );
+    }
+  }
 
   let atsScore: number | undefined;
   let atsFeedback: unknown;
