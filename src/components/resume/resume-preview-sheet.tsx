@@ -220,7 +220,7 @@ function CandidatePhoto({
   const y = contactInfo.photoOffsetY ?? 0;
 
   return (
-    <div className={`shrink-0 overflow-hidden shadow-2xs ${radius} ${className}`}>
+    <div className={`shrink-0 overflow-hidden ${radius} ${className}`}>
       {/* eslint-disable-next-line @next/next/no-img-element */}
       <img
         src={contactInfo.photoDataUrl}
@@ -376,7 +376,7 @@ export function ResumePreviewSheet({
               <CandidatePhoto
                 contactInfo={contactInfo}
                 alt={contactInfo.fullName || "Candidate headshot"}
-                className="mx-auto sm:mx-0 h-24 w-24 border-2 border-white/25 bg-white/10"
+                className="mx-auto sm:mx-0 h-24 w-24"
               />
             )}
             <h3
@@ -495,7 +495,7 @@ export function ResumePreviewSheet({
             <CandidatePhoto
               contactInfo={contactInfo}
               alt={contactInfo.fullName || "Candidate headshot"}
-              className={`h-20 w-20 border-2 ${accent.borderAccent}`}
+              className="h-20 w-20"
             />
           )}
         </div>
@@ -613,7 +613,7 @@ export function ResumePreviewSheet({
             <CandidatePhoto
               contactInfo={contactInfo}
               alt={contactInfo.fullName || "Candidate headshot"}
-              className="h-20 w-20 border-2 border-white/30 bg-white/10"
+              className="h-20 w-20"
             />
           )}
         </div>
@@ -713,7 +713,7 @@ export function ResumePreviewSheet({
             <CandidatePhoto
               contactInfo={contactInfo}
               alt={contactInfo.fullName || "Candidate headshot"}
-              className={`h-16 w-16 border ${accent.borderAccent}`}
+              className="h-16 w-16"
             />
           )}
         </div>
@@ -833,7 +833,7 @@ export function ResumePreviewSheet({
             <CandidatePhoto
               contactInfo={contactInfo}
               alt={contactInfo.fullName || "Candidate headshot"}
-              className={`h-20 w-20 border-2 ${accent.borderAccent}`}
+              className="h-20 w-20"
             />
           )}
         </div>
@@ -963,7 +963,7 @@ export function ResumePreviewSheet({
             <CandidatePhoto
               contactInfo={contactInfo}
               alt={contactInfo.fullName || "Candidate headshot"}
-              className={`h-20 w-20 border ${accent.borderAccent} bg-slate-50`}
+              className="h-20 w-20"
             />
           )}
         </div>

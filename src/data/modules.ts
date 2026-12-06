@@ -103,8 +103,8 @@ export const PLATFORM_MODULES: PlatformModule[] = [
       "Weekly study & project execution targets",
       "Skill-gap checklist synced to target roles",
     ],
-    phaseLabel: "Phase 6",
-    status: "planned",
+    phaseLabel: "Phase 6 • Live",
+    status: "live",
     iconName: "Map",
   },
   {

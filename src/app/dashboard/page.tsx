@@ -19,7 +19,7 @@ export default async function DashboardPage() {
   if (user.isAuthenticated && user.userId) {
     const supabase = await createClient();
     if (supabase) {
-      const [commRes, intRes, resumeRes, testRes] = await Promise.all([
+      const [commRes, intRes, resumeRes, testRes, roadmapRes] = await Promise.all([
         supabase
           .from("communication_sessions")
           .select("id, prompt_title, overall_score, created_at")
@@ -44,6 +44,12 @@ export default async function DashboardPage() {
           .eq("user_id", user.userId)
           .order("created_at", { ascending: false })
           .limit(20),
+        supabase
+          .from("career_roadmaps")
+          .select("id, title, completion_percentage, updated_at")
+          .eq("user_id", user.userId)
+          .order("updated_at", { ascending: false })
+          .limit(10),
       ]);
 
       if (Array.isArray(commRes.data)) {
@@ -97,6 +103,26 @@ export default async function DashboardPage() {
                 : null,
             status: row.status === "completed" ? "completed" : "in_progress",
             created_at: row.created_at,
+          });
+        }
+      }
+
+      if (Array.isArray(roadmapRes.data)) {
+        for (const row of roadmapRes.data) {
+          recentSessions.push({
+            id: row.id,
+            kind: "roadmap",
+            title: `Roadmap: ${row.title}`,
+            score:
+              typeof row.completion_percentage === "number"
+                ? row.completion_percentage
+                : 0,
+            status:
+              typeof row.completion_percentage === "number" &&
+              row.completion_percentage >= 100
+                ? "completed"
+                : "in_progress",
+            created_at: row.updated_at,
           });
         }
       }

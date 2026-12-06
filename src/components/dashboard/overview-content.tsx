@@ -13,6 +13,7 @@ import {
   FileText,
   Info,
   Layers,
+  Map as MapIcon,
   Mic,
   Target,
   Video,
@@ -44,7 +45,7 @@ import {
 
 export interface DashboardActivityItem {
   id: string;
-  kind: "communication" | "interview" | "resume" | "test";
+  kind: "communication" | "interview" | "resume" | "test" | "roadmap";
   title: string;
   score: number | null;
   status: "completed" | "in_progress";
@@ -66,7 +67,8 @@ function buildDimensions(
   communicationAvg: number,
   interviewAvg: number,
   resumeAvg: number,
-  testAvg: number
+  testAvg: number,
+  roadmapAvg: number
 ): CompetencyDimension[] {
   const combinedTechnical = combineMetric(interviewAvg, testAvg);
 
@@ -93,8 +95,8 @@ function buildDimensions(
       {
         label: "ATS Resume & Project Impact",
         targetWeight: 85,
-        currentBaseline: resumeAvg,
-        description: "Quantified outcomes, repo hygiene, and keyword match.",
+        currentBaseline: combineMetric(resumeAvg, roadmapAvg),
+        description: "Quantified outcomes, roadmap progress, and keyword match.",
       },
     ];
   }
@@ -109,8 +111,8 @@ function buildDimensions(
     {
       label: "Applied Tools & Lab / Project Depth",
       targetWeight: 82,
-      currentBaseline: 0,
-      description: "CAD/CAE, simulation, firmware, or domain toolchain fluency.",
+      currentBaseline: roadmapAvg,
+      description: "CAD/CAE, simulation, firmware, or roadmap milestones.",
     },
     {
       label: "Technical Communication & Interview Clarity",
@@ -153,6 +155,9 @@ export function OverviewContent({
   const completedTests = recentSessions.filter(
     (s) => s.kind === "test" && s.status === "completed" && typeof s.score === "number"
   );
+  const roadmaps = recentSessions.filter(
+    (s) => s.kind === "roadmap" && typeof s.score === "number"
+  );
 
   const communicationAvg =
     completedComm.length > 0
@@ -186,6 +191,14 @@ export function OverviewContent({
         )
       : 0;
 
+  const roadmapAvg =
+    roadmaps.length > 0
+      ? Math.round(
+          roadmaps.reduce((sum, s) => sum + (s.score ?? 0), 0) /
+            roadmaps.length
+        )
+      : 0;
+
   const scoredAll = [
     ...completedComm,
     ...completedInterviews,
@@ -210,7 +223,8 @@ export function OverviewContent({
     communicationAvg,
     interviewAvg,
     resumeAvg,
-    testAvg
+    testAvg,
+    roadmapAvg
   );
 
   return (
@@ -358,10 +372,10 @@ export function OverviewContent({
           </CardHeader>
           <CardContent>
             <div className="text-2xl font-bold text-navy-900 font-mono">
-              Phase 5
+              Phase 6
             </div>
             <p className="mt-1 text-xs text-slate-500">
-              Coach, Interview, Resume &amp; Mock Tests live
+              Coach, Interview, Resume, Tests &amp; Roadmap live
             </p>
           </CardContent>
         </Card>
@@ -477,7 +491,9 @@ export function OverviewContent({
                             ? "/dashboard/resume-builder"
                             : session.kind === "test"
                               ? "/dashboard/mock-tests"
-                              : "/dashboard/communication-coach"
+                              : session.kind === "roadmap"
+                                ? "/dashboard/career-roadmap"
+                                : "/dashboard/communication-coach"
                       }
                       className="flex items-center justify-between gap-3 rounded-xl border border-slate-200 bg-slate-50/60 p-3 transition-colors hover:border-blue-200 hover:bg-electric-50/40"
                     >
@@ -488,6 +504,8 @@ export function OverviewContent({
                           <FileText className="h-4 w-4 text-electric-500 shrink-0" />
                         ) : session.kind === "test" ? (
                           <ClipboardCheck className="h-4 w-4 text-electric-500 shrink-0" />
+                        ) : session.kind === "roadmap" ? (
+                          <MapIcon className="h-4 w-4 text-electric-500 shrink-0" />
                         ) : (
                           <Mic className="h-4 w-4 text-electric-500 shrink-0" />
                         )}
@@ -549,7 +567,7 @@ export function OverviewContent({
               Platform Modules
             </h3>
             <p className="text-sm text-slate-600">
-              Launch active modules or inspect upcoming Phase 6–9 roadmaps.
+              Launch active modules or inspect upcoming Phase 7–9 roadmaps.
             </p>
           </div>
           <Button variant="outline" size="sm" asChild>

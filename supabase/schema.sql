@@ -353,3 +353,66 @@ create policy "Students can delete their own mock test attempts"
   for delete
   to authenticated
   using ((select auth.uid()) = user_id);
+
+
+-- Phase 6: Career Roadmap & Semester Milestones
+create table if not exists public.career_roadmaps (
+  id uuid primary key default gen_random_uuid(),
+  user_id uuid not null references auth.users (id) on delete cascade,
+  title text not null check (char_length(trim(title)) between 1 and 160),
+  engineering_branch text not null,
+  target_role text not null check (char_length(trim(target_role)) between 1 and 120),
+  current_semester integer not null default 5 check (current_semester between 1 and 8),
+  graduation_year integer not null default 2027 check (graduation_year between 2020 and 2040),
+  weekly_hours integer not null default 12 check (weekly_hours between 3 and 50),
+  focus_track text not null default 'campus_placement' check (
+    focus_track in ('campus_placement', 'product_swe', 'core_engineering', 'higher_studies')
+  ),
+  milestones jsonb not null default '[]'::jsonb,
+  skill_checklist jsonb not null default '[]'::jsonb,
+  project_ideas jsonb not null default '[]'::jsonb,
+  completion_percentage integer not null default 0 check (completion_percentage between 0 and 100),
+  ai_summary text not null default '',
+  model_used text not null,
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now()
+);
+
+create index if not exists idx_career_roadmaps_user_updated
+  on public.career_roadmaps (user_id, updated_at desc);
+
+alter table public.career_roadmaps enable row level security;
+
+drop policy if exists "Students can view their own career roadmaps" on public.career_roadmaps;
+create policy "Students can view their own career roadmaps"
+  on public.career_roadmaps
+  for select
+  to authenticated
+  using ((select auth.uid()) = user_id);
+
+drop policy if exists "Students can insert their own career roadmaps" on public.career_roadmaps;
+create policy "Students can insert their own career roadmaps"
+  on public.career_roadmaps
+  for insert
+  to authenticated
+  with check ((select auth.uid()) = user_id);
+
+drop policy if exists "Students can update their own career roadmaps" on public.career_roadmaps;
+create policy "Students can update their own career roadmaps"
+  on public.career_roadmaps
+  for update
+  to authenticated
+  using ((select auth.uid()) = user_id)
+  with check ((select auth.uid()) = user_id);
+
+drop policy if exists "Students can delete their own career roadmaps" on public.career_roadmaps;
+create policy "Students can delete their own career roadmaps"
+  on public.career_roadmaps
+  for delete
+  to authenticated
+  using ((select auth.uid()) = user_id);
+
+drop trigger if exists career_roadmaps_set_updated_at on public.career_roadmaps;
+create trigger career_roadmaps_set_updated_at
+  before update on public.career_roadmaps
+  for each row execute procedure public.set_updated_at();

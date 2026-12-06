@@ -1053,7 +1053,11 @@ export function ResumeBuilderClient({
 
                     <div className="flex flex-wrap items-center gap-4">
                       <div
-                        className={`flex h-16 w-16 shrink-0 items-center justify-center overflow-hidden border border-slate-200 bg-white ${
+                        className={`flex h-16 w-16 shrink-0 items-center justify-center overflow-hidden ${
+                          contactInfo.photoDataUrl
+                            ? ""
+                            : "border border-slate-200 bg-white"
+                        } ${
                           contactInfo.photoShape === "circle"
                             ? "rounded-full"
                             : contactInfo.photoShape === "square"
