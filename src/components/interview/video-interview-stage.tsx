@@ -26,6 +26,8 @@ interface VideoInterviewStageProps {
   totalQuestions: number;
   isSubmitting: boolean;
   canUseVoice: boolean;
+  hasVoiceConsent?: boolean;
+  onRequestVoiceConsent?: () => void;
   onTranscript: (text: string) => void;
   onDictationError: (message: string | null) => void;
 }
@@ -45,6 +47,8 @@ export function VideoInterviewStage({
   totalQuestions,
   isSubmitting,
   canUseVoice,
+  hasVoiceConsent = true,
+  onRequestVoiceConsent,
   onTranscript,
   onDictationError,
 }: VideoInterviewStageProps) {
@@ -483,6 +487,8 @@ export function VideoInterviewStage({
             branchId={branchId}
             enabled={canUseVoice}
             disabled={isSubmitting}
+            consentGranted={hasVoiceConsent}
+            onRequestConsent={onRequestVoiceConsent}
             onTranscript={onTranscript}
             onError={onDictationError}
           />

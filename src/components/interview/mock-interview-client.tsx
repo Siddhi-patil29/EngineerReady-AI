@@ -126,6 +126,7 @@ export function MockInterviewClient({
   const [deletingId, setDeletingId] = useState<string | null>(null);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [dictationError, setDictationError] = useState<string | null>(null);
+  const [voiceConsent, setVoiceConsent] = useState(false);
 
   function handleBranchChange(nextId: string) {
     setBranchId(nextId);
@@ -137,10 +138,21 @@ export function MockInterviewClient({
 
   async function handleStartInterview(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
+    if (isStarting) return;
     setErrorMessage(null);
 
     if (!user.isAuthenticated) {
       setErrorMessage("Please sign in to start and save a mock interview.");
+      return;
+    }
+
+    if (!geminiConfigured) {
+      setErrorMessage("Configure GEMINI_API_KEY in your environment to launch AI interviews.");
+      return;
+    }
+
+    if (targetRole.trim().length < 2) {
+      setErrorMessage("Please enter a valid target role before starting.");
       return;
     }
 
@@ -192,7 +204,7 @@ export function MockInterviewClient({
 
   async function handleSubmitAnswer(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (!activeInterview) return;
+    if (isSubmittingAnswer || !activeInterview) return;
     setErrorMessage(null);
     setDictationError(null);
 
@@ -780,6 +792,12 @@ export function MockInterviewClient({
                   totalQuestions={activeInterview.total_questions}
                   isSubmitting={isSubmittingAnswer}
                   canUseVoice={user.isAuthenticated && geminiConfigured}
+                  hasVoiceConsent={voiceConsent}
+                  onRequestVoiceConsent={() =>
+                    setDictationError(
+                      "Please check the microphone & transcription consent box below before recording your answer."
+                    )
+                  }
                   onTranscript={(text) =>
                     setAnswerText((prev) =>
                       prev.trim() ? `${prev.trim()} ${text}` : text
@@ -792,15 +810,30 @@ export function MockInterviewClient({
               <Card>
                 <CardContent className="pt-6 space-y-4">
                   <form onSubmit={handleSubmitAnswer} className="space-y-3">
-                    <div className="flex items-center justify-between gap-2">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
                       <Label htmlFor="interview-answer">
                         Your Spoken / Typed Answer
                       </Label>
                       <span className="text-xs text-slate-500">
-                        Use <strong>Dictate</strong> in the video bar above or
-                        type below
+                        Use <strong>Dictate</strong> (Pause/Replay supported) in the video bar above or type below
                       </span>
                     </div>
+
+                    <label className="flex items-start gap-2.5 rounded-xl border border-slate-200 bg-slate-50/70 px-3 py-2.5 text-xs text-slate-600 cursor-pointer select-none">
+                      <input
+                        type="checkbox"
+                        checked={voiceConsent}
+                        onChange={(e) => {
+                          setVoiceConsent(e.target.checked);
+                          if (e.target.checked) setDictationError(null);
+                        }}
+                        className="mt-0.5 h-3.5 w-3.5 rounded border-slate-300 text-electric-500 focus:ring-electric-500"
+                      />
+                      <span>
+                        <strong className="text-navy-900">Microphone & audio consent:</strong>{" "}
+                        I consent to recording microphone audio for replay and server-side AI speech-to-text transcription in this interview.
+                      </span>
+                    </label>
 
                     {dictationError && (
                       <div

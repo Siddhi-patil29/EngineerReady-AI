@@ -261,7 +261,19 @@ export function MockTestsClient({
 
   async function handleStartTest(e: React.FormEvent) {
     e.preventDefault();
+    if (isStarting) return;
     setErrorMessage(null);
+
+    if (!user.isAuthenticated) {
+      setErrorMessage("Please sign in to generate and save a timed mock test.");
+      return;
+    }
+
+    if (!geminiConfigured) {
+      setErrorMessage("Configure GEMINI_API_KEY in your environment to generate AI mock tests.");
+      return;
+    }
+
     setIsStarting(true);
 
     const resolvedCount =
