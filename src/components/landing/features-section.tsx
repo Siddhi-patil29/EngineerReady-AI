@@ -106,8 +106,8 @@ export function FeaturesSection() {
                 className={cn(
                   "rounded-lg px-3 py-1.5 text-xs font-semibold transition-all cursor-pointer",
                   selectedCategory === category
-                    ? "bg-navy-900 text-white shadow-xs"
-                    : "text-slate-600 hover:bg-slate-100 hover:text-navy-900"
+                    ? "bg-navy-900 text-white shadow-xs dark:bg-electric-500 dark:text-white"
+                    : "text-slate-600 hover:bg-slate-100 hover:text-navy-900 dark:hover:bg-navy-800"
                 )}
               >
                 {category}

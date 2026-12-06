@@ -122,17 +122,27 @@
 .dark .bg-white\/90:not(#resume-print-sheet):not(#resume-print-sheet *) {
   background-color: rgba(12, 25, 45, 0.92);
 }
-.dark [class*="bg-slate-50"]:not(#resume-print-sheet):not(#resume-print-sheet *) {
+.dark .bg-slate-50:not(#resume-print-sheet):not(#resume-print-sheet *),
+.dark .bg-slate-50\/70:not(#resume-print-sheet):not(#resume-print-sheet *),
+.dark .bg-slate-50\/60:not(#resume-print-sheet):not(#resume-print-sheet *),
+.dark .bg-slate-50\/50:not(#resume-print-sheet):not(#resume-print-sheet *) {
   background-color: #0f2039;
 }
-.dark [class*="bg-slate-100"]:not(#resume-print-sheet):not(#resume-print-sheet *) {
+.dark .bg-slate-100:not(#resume-print-sheet):not(#resume-print-sheet *) {
   background-color: #152946;
 }
-.dark [class*="bg-electric-50"]:not(#resume-print-sheet):not(#resume-print-sheet *) {
+.dark .bg-electric-50:not(#resume-print-sheet):not(#resume-print-sheet *),
+.dark .bg-electric-50\/70:not(#resume-print-sheet):not(#resume-print-sheet *),
+.dark .bg-electric-50\/60:not(#resume-print-sheet):not(#resume-print-sheet *) {
   background-color: rgba(37, 99, 235, 0.14);
 }
-.dark .text-navy-900:not(#resume-print-sheet):not(#resume-print-sheet *) {
+.dark .text-navy-900:not(#resume-print-sheet):not(#resume-print-sheet *),
+.dark .text-navy-800:not(#resume-print-sheet):not(#resume-print-sheet *) {
   color: #f1f5f9;
+}
+.dark .text-blue-700:not(#resume-print-sheet):not(#resume-print-sheet *),
+.dark .text-blue-800:not(#resume-print-sheet):not(#resume-print-sheet *) {
+  color: #93c5fd;
 }
 .dark .text-slate-700:not(#resume-print-sheet):not(#resume-print-sheet *) {
   color: #cbd5e1;
@@ -144,8 +154,17 @@
   color: #94a3b8;
 }
 .dark [class*="border-slate-200"]:not(#resume-print-sheet):not(#resume-print-sheet *),
-.dark [class*="border-slate-100"]:not(#resume-print-sheet):not(#resume-print-sheet *) {
+.dark [class*="border-slate-100"]:not(#resume-print-sheet):not(#resume-print-sheet *),
+.dark [class*="border-slate-300"]:not(#resume-print-sheet):not(#resume-print-sheet *) {
   border-color: #1e3354;
+}
+.dark [class*="border-blue-100"]:not(#resume-print-sheet):not(#resume-print-sheet *),
+.dark [class*="border-blue-200"]:not(#resume-print-sheet):not(#resume-print-sheet *) {
+  border-color: rgba(59, 130, 246, 0.28);
+}
+.dark .hover\:bg-white:hover:not(#resume-print-sheet):not(#resume-print-sheet *),
+.dark .hover\:bg-slate-50:hover:not(#resume-print-sheet):not(#resume-print-sheet *) {
+  background-color: #132544;
 }
 
 @keyframes fadeInUp {

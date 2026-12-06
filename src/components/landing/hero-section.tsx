@@ -27,7 +27,7 @@ export function HeroSection() {
     <section className="relative overflow-hidden border-b border-slate-200 bg-white bg-engineering-grid">
       {/* Subtle architectural gradient wash */}
       <div
-        className="pointer-events-none absolute inset-x-0 top-0 h-80 bg-gradient-to-b from-electric-50/70 via-white/40 to-transparent"
+        className="pointer-events-none absolute inset-x-0 top-0 h-80 bg-gradient-to-b from-electric-50/70 via-white/40 to-transparent dark:from-electric-500/15 dark:via-navy-900/20 dark:to-transparent"
         aria-hidden="true"
       />
 
@@ -35,7 +35,7 @@ export function HeroSection() {
         <div className="grid items-center gap-12 lg:grid-cols-12 lg:gap-10">
           {/* Left Column: Core Positioning */}
           <div className="lg:col-span-6 space-y-7">
-            <div className="inline-flex items-center gap-2 rounded-full border border-blue-200/80 bg-electric-50 px-3.5 py-1.5 text-xs font-semibold text-blue-700">
+            <div className="inline-flex items-center gap-2 rounded-full border border-blue-200/80 bg-electric-50 px-3.5 py-1.5 text-xs font-semibold text-blue-700 dark:border-blue-500/30 dark:text-blue-300">
               <Sparkles className="h-3.5 w-3.5 text-electric-500" />
               Built for All Engineering Disciplines
             </div>

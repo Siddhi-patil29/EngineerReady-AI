@@ -101,7 +101,7 @@ export function BenefitsSection() {
               return (
                 <div
                   key={item.title}
-                  className="flex flex-col justify-between rounded-2xl border border-slate-200 bg-slate-50/70 p-6 transition-all duration-200 hover:-translate-y-0.5 hover:border-blue-300 hover:bg-white hover:shadow-sm"
+                  className="flex flex-col justify-between rounded-2xl border border-slate-200 bg-slate-50/70 p-6 transition-all duration-200 hover:-translate-y-0.5 hover:border-blue-300 hover:bg-white hover:shadow-sm dark:hover:bg-navy-800 dark:hover:border-electric-500/40"
                 >
                   <div>
                     <div className="mb-4 flex h-10 w-10 items-center justify-center rounded-xl bg-electric-50 text-electric-500 border border-blue-100">

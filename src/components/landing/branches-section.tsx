@@ -52,7 +52,7 @@ export function BranchesSection() {
                   className={cn(
                     "flex items-center justify-between rounded-xl border px-4 py-3.5 text-left transition-all cursor-pointer",
                     isSelected
-                      ? "border-electric-500 bg-navy-900 text-white shadow-md"
+                      ? "border-electric-500 bg-navy-900 text-white shadow-md dark:bg-electric-500/20 dark:border-electric-400"
                       : "border-slate-200 bg-white text-navy-900 hover:border-slate-300 hover:bg-slate-50"
                   )}
                 >
@@ -130,7 +130,7 @@ export function BranchesSection() {
                           key={role}
                           className="text-sm text-slate-700 flex items-center gap-2"
                         >
-                          <span className="h-1.5 w-1.5 rounded-full bg-navy-900 shrink-0" />
+                          <span className="h-1.5 w-1.5 rounded-full bg-navy-900 dark:bg-electric-400 shrink-0" />
                           {role}
                         </li>
                       ))}

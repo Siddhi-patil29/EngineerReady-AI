@@ -56,7 +56,7 @@ export function HowItWorksSection() {
             >
               <div>
                 <div className="flex items-center justify-between mb-5">
-                  <span className="inline-flex h-10 w-10 items-center justify-center rounded-lg bg-navy-900 font-mono text-sm font-bold text-white">
+                  <span className="inline-flex h-10 w-10 items-center justify-center rounded-lg bg-navy-900 dark:bg-electric-500 font-mono text-sm font-bold text-white">
                     {item.step}
                   </span>
                   <span className="h-px flex-1 ml-4 bg-slate-200 hidden lg:block" />
@@ -69,7 +69,7 @@ export function HowItWorksSection() {
                 </p>
               </div>
 
-              <div className="mt-6 flex items-start gap-2 rounded-lg border border-blue-100 bg-electric-50/70 px-3 py-2.5 text-xs font-medium text-navy-800">
+              <div className="mt-6 flex items-start gap-2 rounded-lg border border-blue-100 bg-electric-50/70 px-3 py-2.5 text-xs font-medium text-navy-800 dark:border-blue-500/25 dark:text-blue-200">
                 <CheckCircle2 className="h-4 w-4 text-electric-500 shrink-0 mt-0.5" />
                 <span>{item.outcome}</span>
               </div>
