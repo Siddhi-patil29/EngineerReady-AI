@@ -7,6 +7,7 @@ import {
   ArrowRight,
   Award,
   BookOpen,
+  Briefcase,
   Calendar,
   ClipboardCheck,
   Compass,
@@ -39,7 +40,7 @@ import {
 
 export interface DashboardActivityItem {
   id: string;
-  kind: "communication" | "interview" | "resume" | "test" | "roadmap";
+  kind: "communication" | "interview" | "resume" | "test" | "roadmap" | "placement";
   title: string;
   score: number | null;
   status: "completed" | "in_progress";
@@ -356,10 +357,10 @@ export function OverviewContent({
           </CardHeader>
           <CardContent>
             <div className="text-2xl font-bold text-navy-900 font-mono">
-              Phase 6
+              Phase 7
             </div>
             <p className="mt-1 text-xs text-slate-500">
-              Coach, Interview, Resume, Tests &amp; Roadmap live
+              Modules 1–6 incl. Placement Prep live
             </p>
           </CardContent>
         </Card>
@@ -477,7 +478,9 @@ export function OverviewContent({
                               ? "/dashboard/mock-tests"
                               : session.kind === "roadmap"
                                 ? "/dashboard/career-roadmap"
-                                : "/dashboard/communication-coach"
+                                : session.kind === "placement"
+                                  ? "/dashboard/placement-prep"
+                                  : "/dashboard/communication-coach"
                       }
                       className="flex items-center justify-between gap-3 rounded-xl border border-slate-200 bg-slate-50/60 p-3 transition-colors hover:border-blue-200 hover:bg-electric-50/40"
                     >
@@ -490,6 +493,8 @@ export function OverviewContent({
                           <ClipboardCheck className="h-4 w-4 text-electric-500 shrink-0" />
                         ) : session.kind === "roadmap" ? (
                           <MapIcon className="h-4 w-4 text-electric-500 shrink-0" />
+                        ) : session.kind === "placement" ? (
+                          <Briefcase className="h-4 w-4 text-electric-500 shrink-0" />
                         ) : (
                           <Mic className="h-4 w-4 text-electric-500 shrink-0" />
                         )}
@@ -551,7 +556,7 @@ export function OverviewContent({
               Platform Modules
             </h3>
             <p className="text-sm text-slate-600">
-              Launch active modules or inspect upcoming Phase 7–9 roadmaps.
+              Launch active modules or inspect upcoming Phase 8–9 roadmaps.
             </p>
           </div>
           <Button variant="outline" size="sm" asChild>

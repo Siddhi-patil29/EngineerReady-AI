@@ -16,7 +16,7 @@ export function Footer() {
             </p>
             <div className="inline-flex items-center gap-2 rounded-full border border-white/10 bg-white/5 px-3 py-1 text-xs text-slate-300">
               <span className="h-1.5 w-1.5 rounded-full bg-emerald-400" />
-              Phase 6 • Modules 1–5 Live
+              Phase 7 • Modules 1–6 Live
             </div>
           </div>
 

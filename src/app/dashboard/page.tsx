@@ -19,7 +19,7 @@ export default async function DashboardPage() {
   if (user.isAuthenticated && user.userId) {
     const supabase = await createClient();
     if (supabase) {
-      const [commRes, intRes, resumeRes, testRes, roadmapRes] = await Promise.all([
+      const [commRes, intRes, resumeRes, testRes, roadmapRes, appsRes, playbooksRes] = await Promise.all([
         supabase
           .from("communication_sessions")
           .select("id, prompt_title, overall_score, created_at")
@@ -47,6 +47,18 @@ export default async function DashboardPage() {
         supabase
           .from("career_roadmaps")
           .select("id, title, completion_percentage, updated_at")
+          .eq("user_id", user.userId)
+          .order("updated_at", { ascending: false })
+          .limit(10),
+        supabase
+          .from("placement_applications")
+          .select("id, company_name, role_title, stage, updated_at")
+          .eq("user_id", user.userId)
+          .order("updated_at", { ascending: false })
+          .limit(15),
+        supabase
+          .from("placement_playbooks")
+          .select("id, company_or_track, completion_percentage, updated_at")
           .eq("user_id", user.userId)
           .order("updated_at", { ascending: false })
           .limit(10),
@@ -122,6 +134,39 @@ export default async function DashboardPage() {
               row.completion_percentage >= 100
                 ? "completed"
                 : "in_progress",
+            created_at: row.updated_at,
+          });
+        }
+      }
+
+      if (Array.isArray(playbooksRes.data)) {
+        for (const row of playbooksRes.data) {
+          recentSessions.push({
+            id: row.id,
+            kind: "placement",
+            title: `Playbook: ${row.company_or_track}`,
+            score:
+              typeof row.completion_percentage === "number"
+                ? row.completion_percentage
+                : 0,
+            status:
+              typeof row.completion_percentage === "number" &&
+              row.completion_percentage >= 100
+                ? "completed"
+                : "in_progress",
+            created_at: row.updated_at,
+          });
+        }
+      }
+
+      if (Array.isArray(appsRes.data)) {
+        for (const row of appsRes.data) {
+          recentSessions.push({
+            id: row.id,
+            kind: "placement",
+            title: `Application: ${row.company_name} (${row.role_title})`,
+            score: null,
+            status: row.stage === "offer" ? "completed" : "in_progress",
             created_at: row.updated_at,
           });
         }

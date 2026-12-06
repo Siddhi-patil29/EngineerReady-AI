@@ -416,3 +416,125 @@ drop trigger if exists career_roadmaps_set_updated_at on public.career_roadmaps;
 create trigger career_roadmaps_set_updated_at
   before update on public.career_roadmaps
   for each row execute procedure public.set_updated_at();
+
+
+-- Phase 7: Job and Placement Preparation (Application Pipeline + Company Playbooks)
+create table if not exists public.placement_applications (
+  id uuid primary key default gen_random_uuid(),
+  user_id uuid not null references auth.users (id) on delete cascade,
+  company_name text not null check (char_length(trim(company_name)) between 1 and 140),
+  role_title text not null check (char_length(trim(role_title)) between 1 and 140),
+  drive_type text not null default 'campus_drive' check (
+    drive_type in ('campus_drive', 'off_campus', 'internship', 'referral')
+  ),
+  engineering_branch text not null,
+  stage text not null default 'saved' check (
+    stage in ('saved', 'applied', 'oa_test', 'interviewing', 'offer', 'rejected')
+  ),
+  package_ctc text not null default '',
+  application_url text not null default '',
+  deadline_date date,
+  notes text not null default '',
+  readiness_checklist jsonb not null default '[]'::jsonb,
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now()
+);
+
+create index if not exists idx_placement_apps_user_updated
+  on public.placement_applications (user_id, updated_at desc);
+
+alter table public.placement_applications enable row level security;
+
+drop policy if exists "Students can view their own placement applications" on public.placement_applications;
+create policy "Students can view their own placement applications"
+  on public.placement_applications
+  for select
+  to authenticated
+  using ((select auth.uid()) = user_id);
+
+drop policy if exists "Students can insert their own placement applications" on public.placement_applications;
+create policy "Students can insert their own placement applications"
+  on public.placement_applications
+  for insert
+  to authenticated
+  with check ((select auth.uid()) = user_id);
+
+drop policy if exists "Students can update their own placement applications" on public.placement_applications;
+create policy "Students can update their own placement applications"
+  on public.placement_applications
+  for update
+  to authenticated
+  using ((select auth.uid()) = user_id)
+  with check ((select auth.uid()) = user_id);
+
+drop policy if exists "Students can delete their own placement applications" on public.placement_applications;
+create policy "Students can delete their own placement applications"
+  on public.placement_applications
+  for delete
+  to authenticated
+  using ((select auth.uid()) = user_id);
+
+drop trigger if exists placement_applications_set_updated_at on public.placement_applications;
+create trigger placement_applications_set_updated_at
+  before update on public.placement_applications
+  for each row execute procedure public.set_updated_at();
+
+
+create table if not exists public.placement_playbooks (
+  id uuid primary key default gen_random_uuid(),
+  user_id uuid not null references auth.users (id) on delete cascade,
+  company_or_track text not null check (char_length(trim(company_or_track)) between 1 and 150),
+  target_role text not null check (char_length(trim(target_role)) between 1 and 120),
+  engineering_branch text not null,
+  hiring_tier text not null default 'campus_core' check (
+    hiring_tier in ('service_it', 'product_tech', 'core_psu', 'startup_intern')
+  ),
+  overview text not null default '',
+  selection_rounds jsonb not null default '[]'::jsonb,
+  must_prepare_topics jsonb not null default '[]'::jsonb,
+  likely_questions jsonb not null default '[]'::jsonb,
+  prep_checklist jsonb not null default '[]'::jsonb,
+  completion_percentage integer not null default 0 check (completion_percentage between 0 and 100),
+  model_used text not null,
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now()
+);
+
+create index if not exists idx_placement_playbooks_user_updated
+  on public.placement_playbooks (user_id, updated_at desc);
+
+alter table public.placement_playbooks enable row level security;
+
+drop policy if exists "Students can view their own placement playbooks" on public.placement_playbooks;
+create policy "Students can view their own placement playbooks"
+  on public.placement_playbooks
+  for select
+  to authenticated
+  using ((select auth.uid()) = user_id);
+
+drop policy if exists "Students can insert their own placement playbooks" on public.placement_playbooks;
+create policy "Students can insert their own placement playbooks"
+  on public.placement_playbooks
+  for insert
+  to authenticated
+  with check ((select auth.uid()) = user_id);
+
+drop policy if exists "Students can update their own placement playbooks" on public.placement_playbooks;
+create policy "Students can update their own placement playbooks"
+  on public.placement_playbooks
+  for update
+  to authenticated
+  using ((select auth.uid()) = user_id)
+  with check ((select auth.uid()) = user_id);
+
+drop policy if exists "Students can delete their own placement playbooks" on public.placement_playbooks;
+create policy "Students can delete their own placement playbooks"
+  on public.placement_playbooks
+  for delete
+  to authenticated
+  using ((select auth.uid()) = user_id);
+
+drop trigger if exists placement_playbooks_set_updated_at on public.placement_playbooks;
+create trigger placement_playbooks_set_updated_at
+  before update on public.placement_playbooks
+  for each row execute procedure public.set_updated_at();

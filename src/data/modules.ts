@@ -120,8 +120,8 @@ export const PLATFORM_MODULES: PlatformModule[] = [
       "Role competency checklists & prep sprints",
       "Application & interview pipeline tracker",
     ],
-    phaseLabel: "Phase 7",
-    status: "planned",
+    phaseLabel: "Phase 7 • Live",
+    status: "live",
     iconName: "Briefcase",
   },
   {
