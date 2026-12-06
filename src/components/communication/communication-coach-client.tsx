@@ -76,13 +76,14 @@ interface BrowserSpeechRecognition {
   interimResults: boolean;
   lang: string;
   onresult: ((event: SpeechRecognitionResultEvent) => void) | null;
-  onerror: (() => void) | null;
+  onerror: ((event: { error?: string }) => void) | null;
   onend: (() => void) | null;
   start: () => void;
   stop: () => void;
 }
 
 interface SpeechRecognitionResultEvent {
+  resultIndex?: number;
   results: ArrayLike<{
     isFinal: boolean;
     0: { transcript: string };
@@ -138,12 +139,27 @@ export function CommunicationCoachClient({
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [copiedRewrite, setCopiedRewrite] = useState(false);
 
-  // Optional Web Speech API support (progressive enhancement)
+  // Voice dictation (MediaRecorder + Gemini transcription with Web Speech fallback)
+  const [mediaRecorderSupported, setMediaRecorderSupported] = useState(false);
   const [speechSupported, setSpeechSupported] = useState(false);
   const [isListening, setIsListening] = useState(false);
+  const [isTranscribing, setIsTranscribing] = useState(false);
+  const [recordingSeconds, setRecordingSeconds] = useState(0);
+  const [dictationError, setDictationError] = useState<string | null>(null);
+
   const recognitionRef = useRef<BrowserSpeechRecognition | null>(null);
+  const mediaRecorderRef = useRef<MediaRecorder | null>(null);
+  const mediaStreamRef = useRef<MediaStream | null>(null);
+  const audioChunksRef = useRef<BlobPart[]>([]);
+  const timerRef = useRef<ReturnType<typeof setInterval> | null>(null);
 
   useEffect(() => {
+    const canRecord =
+      typeof navigator !== "undefined" &&
+      Boolean(navigator.mediaDevices?.getUserMedia) &&
+      typeof MediaRecorder !== "undefined";
+    setMediaRecorderSupported(canRecord);
+
     const win = window as unknown as {
       SpeechRecognition?: new () => BrowserSpeechRecognition;
       webkitSpeechRecognition?: new () => BrowserSpeechRecognition;
@@ -151,8 +167,14 @@ export function CommunicationCoachClient({
     if (win.SpeechRecognition || win.webkitSpeechRecognition) {
       setSpeechSupported(true);
     }
+
     return () => {
       recognitionRef.current?.stop();
+      if (mediaRecorderRef.current && mediaRecorderRef.current.state !== "inactive") {
+        mediaRecorderRef.current.stop();
+      }
+      mediaStreamRef.current?.getTracks().forEach((track) => track.stop());
+      if (timerRef.current) clearInterval(timerRef.current);
     };
   }, []);
 
@@ -163,19 +185,25 @@ export function CommunicationCoachClient({
 
   const estimatedSeconds = Math.round((wordCount / 135) * 60);
 
-  function toggleDictation() {
-    if (isListening) {
-      recognitionRef.current?.stop();
-      setIsListening(false);
-      return;
+  function stopTimer() {
+    if (timerRef.current) {
+      clearInterval(timerRef.current);
+      timerRef.current = null;
     }
+  }
 
+  function startSpeechRecognitionFallback() {
     const win = window as unknown as {
       SpeechRecognition?: new () => BrowserSpeechRecognition;
       webkitSpeechRecognition?: new () => BrowserSpeechRecognition;
     };
     const RecognitionCtor = win.SpeechRecognition || win.webkitSpeechRecognition;
-    if (!RecognitionCtor) return;
+    if (!RecognitionCtor) {
+      setDictationError(
+        "Voice dictation is not supported in this browser. Please type your response directly."
+      );
+      return;
+    }
 
     const recognition = new RecognitionCtor();
     recognition.continuous = true;
@@ -183,29 +211,200 @@ export function CommunicationCoachClient({
     recognition.lang = "en-US";
 
     recognition.onresult = (event: SpeechRecognitionResultEvent) => {
-      const transcripts: string[] = [];
-      for (let i = 0; i < event.results.length; i += 1) {
+      const startIndex = event.resultIndex ?? 0;
+      const finals: string[] = [];
+      for (let i = startIndex; i < event.results.length; i += 1) {
         if (event.results[i]?.isFinal) {
-          transcripts.push(event.results[i][0].transcript.trim());
+          finals.push(event.results[i][0].transcript.trim());
         }
       }
-      const latest = transcripts[transcripts.length - 1];
-      if (latest) {
-        setResponseText((prev) => (prev.trim() ? `${prev.trim()} ${latest}` : latest));
+      const combined = finals.filter(Boolean).join(" ");
+      if (combined) {
+        setResponseText((prev) => (prev.trim() ? `${prev.trim()} ${combined}` : combined));
       }
     };
 
-    recognition.onerror = () => {
+    recognition.onerror = (event: { error?: string }) => {
       setIsListening(false);
+      stopTimer();
+      const code = event?.error;
+      if (code === "not-allowed" || code === "permission-denied") {
+        setDictationError(
+          "Microphone permission was denied. Allow microphone access in your browser settings and try again."
+        );
+      } else if (code === "audio-capture") {
+        setDictationError("No microphone was detected on this device.");
+      } else if (code === "network" || code === "service-not-allowed") {
+        setDictationError(
+          "Browser speech service is blocked in this window. Sign in to use Gemini audio transcription instead."
+        );
+      } else if (code && code !== "aborted" && code !== "no-speech") {
+        setDictationError(`Dictation stopped (${code}). Please retry or type your answer.`);
+      }
     };
 
     recognition.onend = () => {
       setIsListening(false);
+      stopTimer();
     };
 
-    recognitionRef.current = recognition;
-    recognition.start();
-    setIsListening(true);
+    try {
+      recognitionRef.current = recognition;
+      recognition.start();
+      setIsListening(true);
+      setRecordingSeconds(0);
+      timerRef.current = setInterval(() => {
+        setRecordingSeconds((prev) => prev + 1);
+      }, 1000);
+    } catch {
+      setIsListening(false);
+      setDictationError("Unable to start browser speech recognition.");
+    }
+  }
+
+  async function toggleDictation() {
+    setDictationError(null);
+
+    if (isListening) {
+      stopTimer();
+      if (mediaRecorderRef.current && mediaRecorderRef.current.state !== "inactive") {
+        mediaRecorderRef.current.stop();
+      }
+      recognitionRef.current?.stop();
+      setIsListening(false);
+      return;
+    }
+
+    if (mediaRecorderSupported && user.isAuthenticated && geminiConfigured) {
+      try {
+        const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+        mediaStreamRef.current = stream;
+        audioChunksRef.current = [];
+
+        const preferredTypes = [
+          "audio/webm;codecs=opus",
+          "audio/webm",
+          "audio/mp4",
+          "audio/ogg",
+        ];
+        const supportedMime = preferredTypes.find(
+          (mime) =>
+            typeof MediaRecorder.isTypeSupported === "function" &&
+            MediaRecorder.isTypeSupported(mime)
+        );
+
+        const recorder = supportedMime
+          ? new MediaRecorder(stream, { mimeType: supportedMime })
+          : new MediaRecorder(stream);
+
+        recorder.ondataavailable = (event: BlobEvent) => {
+          if (event.data && event.data.size > 0) {
+            audioChunksRef.current.push(event.data);
+          }
+        };
+
+        recorder.onstop = async () => {
+          stopTimer();
+          stream.getTracks().forEach((track) => track.stop());
+          mediaStreamRef.current = null;
+          setIsListening(false);
+
+          const blobType = recorder.mimeType || supportedMime || "audio/webm";
+          const audioBlob = new Blob(audioChunksRef.current, { type: blobType });
+          audioChunksRef.current = [];
+
+          if (audioBlob.size < 100) {
+            setDictationError(
+              "Recording was too short. Hold and speak for at least a second before stopping."
+            );
+            return;
+          }
+
+          setIsTranscribing(true);
+          try {
+            const formData = new FormData();
+            formData.append("audio", audioBlob, "response.webm");
+            formData.append("branchId", branchId);
+
+            const res = await fetch("/api/communication-coach/transcribe", {
+              method: "POST",
+              body: formData,
+            });
+            const payload = (await res.json()) as {
+              transcript?: string;
+              warning?: string;
+              error?: string;
+            };
+
+            if (!res.ok) {
+              setDictationError(
+                payload.error ?? "Audio transcription failed. Please try again."
+              );
+              return;
+            }
+
+            if (payload.warning) {
+              setDictationError(payload.warning);
+              return;
+            }
+
+            const cleanTranscript = payload.transcript?.trim();
+            if (cleanTranscript) {
+              setResponseText((prev) =>
+                prev.trim() ? `${prev.trim()} ${cleanTranscript}` : cleanTranscript
+              );
+            }
+          } catch {
+            setDictationError("Network error while transcribing your audio.");
+          } finally {
+            setIsTranscribing(false);
+          }
+        };
+
+        mediaRecorderRef.current = recorder;
+        recorder.start(250);
+        setIsListening(true);
+        setRecordingSeconds(0);
+        timerRef.current = setInterval(() => {
+          setRecordingSeconds((prev) => prev + 1);
+        }, 1000);
+        return;
+      } catch (err) {
+        stopTimer();
+        mediaStreamRef.current?.getTracks().forEach((track) => track.stop());
+        mediaStreamRef.current = null;
+        setIsListening(false);
+
+        const errName = err instanceof DOMException ? err.name : "";
+        if (errName === "NotAllowedError" || errName === "PermissionDeniedError") {
+          setDictationError(
+            "Microphone permission was denied or blocked in this browser. Allow microphone access in site settings, or type your response below."
+          );
+        } else if (errName === "NotFoundError" || errName === "DevicesNotFoundError") {
+          setDictationError("No microphone was found on this device.");
+        } else if (errName === "NotReadableError") {
+          setDictationError(
+            "Your microphone is currently in use by another application."
+          );
+        } else {
+          setDictationError(
+            "Could not access microphone in this browser. Please check permissions or type your response."
+          );
+        }
+        return;
+      }
+    }
+
+    if (speechSupported) {
+      startSpeechRecognitionFallback();
+      return;
+    }
+
+    setDictationError(
+      user.isAuthenticated
+        ? "Microphone recording is unavailable in this browser."
+        : "Sign in to enable voice dictation."
+    );
   }
 
   async function handleEvaluate(event: React.FormEvent<HTMLFormElement>) {
@@ -510,20 +709,26 @@ export function CommunicationCoachClient({
 
               {/* Response Form */}
               <form onSubmit={handleEvaluate} className="space-y-3 pt-2">
-                <div className="flex items-center justify-between">
+                <div className="flex items-center justify-between gap-2">
                   <Label htmlFor="student-response">2. Your Spoken / Written Draft</Label>
                   <div className="flex items-center gap-2">
-                    {speechSupported && (
+                    {(mediaRecorderSupported || speechSupported) && (
                       <Button
                         type="button"
                         variant={isListening ? "destructive" : "outline"}
                         size="sm"
+                        disabled={isTranscribing || isEvaluating}
                         onClick={toggleDictation}
                       >
-                        {isListening ? (
+                        {isTranscribing ? (
+                          <>
+                            <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                            Transcribing...
+                          </>
+                        ) : isListening ? (
                           <>
                             <MicOff className="h-3.5 w-3.5" />
-                            Stop Mic
+                            Stop ({recordingSeconds}s)
                           </>
                         ) : (
                           <>
@@ -535,6 +740,16 @@ export function CommunicationCoachClient({
                     )}
                   </div>
                 </div>
+
+                {dictationError && (
+                  <div
+                    role="alert"
+                    className="flex items-start gap-2 rounded-xl border border-amber-200 bg-amber-50 p-3 text-xs text-amber-900"
+                  >
+                    <AlertCircle className="h-4 w-4 text-amber-600 shrink-0 mt-0.5" />
+                    <span>{dictationError}</span>
+                  </div>
+                )}
 
                 <textarea
                   id="student-response"

@@ -195,3 +195,47 @@ Provide an honest rubric evaluation, 2-4 specific strengths, 2-4 high-leverage i
     modelUsed: GEMINI_COACH_MODEL,
   };
 }
+
+export async function transcribeAudioWithGemini(input: {
+  base64Audio: string;
+  mimeType: string;
+  branchName?: string;
+}): Promise<string> {
+  if (!isGeminiConfigured()) {
+    throw new Error("GEMINI_NOT_CONFIGURED");
+  }
+
+  const ai = new GoogleGenAI({ apiKey: process.env.GEMINI_API_KEY!.trim() });
+  const branchHint = input.branchName
+    ? `The speaker is an engineering student (${input.branchName}) answering an interview question.`
+    : "The speaker is an engineering student answering an interview question.";
+
+  const response = await ai.models.generateContent({
+    model: GEMINI_COACH_MODEL,
+    contents: [
+      {
+        role: "user",
+        parts: [
+          {
+            inlineData: {
+              mimeType: input.mimeType,
+              data: input.base64Audio,
+            },
+          },
+          {
+            text: `${branchHint} Transcribe the spoken words verbatim, preserving natural punctuation and technical engineering terms (and keeping filler words if spoken). Return only the transcript text. If there is only silence or no intelligible speech, reply with exactly: [NO_SPEECH]`,
+          },
+        ],
+      },
+    ],
+    config: {
+      temperature: 0.1,
+    },
+  });
+
+  const text = response.text?.trim() ?? "";
+  if (!text || text === "[NO_SPEECH]") {
+    return "";
+  }
+  return text;
+}
