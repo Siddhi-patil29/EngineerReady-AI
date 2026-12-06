@@ -54,6 +54,7 @@ export interface MockInterviewRecord {
   total_questions: number;
   current_question_index: number;
   transcript: InterviewTurn[];
+  custom_questions?: string[];
   technical_score: number | null;
   problem_solving_score: number | null;
   communication_score: number | null;
@@ -107,6 +108,9 @@ export function MockInterviewClient({
     user.targetRole || initialBranchObj.targetRoles[0] || "Graduate Engineer"
   );
   const [totalQuestions, setTotalQuestions] = useState("4");
+  const [useCustomQuestions, setUseCustomQuestions] = useState(false);
+  const [customQuestions, setCustomQuestions] = useState<string[]>([""]);
+  const [onlyCustomQuestions, setOnlyCustomQuestions] = useState(false);
 
   const [interviews, setInterviews] =
     useState<MockInterviewRecord[]>(initialInterviews);
@@ -140,6 +144,9 @@ export function MockInterviewClient({
 
     setIsStarting(true);
     try {
+      const cleanedCustomQuestions = useCustomQuestions
+        ? customQuestions.map((q) => q.trim()).filter(Boolean).slice(0, 5)
+        : [];
       const res = await fetch("/api/mock-interview", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
@@ -150,6 +157,11 @@ export function MockInterviewClient({
           difficulty,
           targetRole: targetRole.trim() || "Graduate Engineer",
           totalQuestions: Number(totalQuestions),
+          customQuestions: cleanedCustomQuestions,
+          onlyCustomQuestions:
+            useCustomQuestions &&
+            onlyCustomQuestions &&
+            cleanedCustomQuestions.length > 0,
         }),
       });
 
@@ -429,6 +441,7 @@ export function MockInterviewClient({
                     <Select
                       value={totalQuestions}
                       onValueChange={setTotalQuestions}
+                      disabled={useCustomQuestions && onlyCustomQuestions}
                     >
                       <SelectTrigger id="int-count">
                         <SelectValue />
@@ -439,6 +452,99 @@ export function MockInterviewClient({
                         <SelectItem value="5">5 Questions (Full Panel)</SelectItem>
                       </SelectContent>
                     </Select>
+                  </div>
+
+                  {/* Self-Practice Custom Questions */}
+                  <div className="rounded-xl border border-slate-200 bg-slate-50/70 p-4 space-y-3">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <label className="flex items-center gap-2.5 cursor-pointer select-none">
+                        <input
+                          type="checkbox"
+                          checked={useCustomQuestions}
+                          onChange={(e) => setUseCustomQuestions(e.target.checked)}
+                          className="h-4 w-4 rounded border-slate-300 text-electric-500 focus:ring-electric-500"
+                        />
+                        <span className="text-sm font-semibold text-navy-900">
+                          Add Self-Practice Questions
+                        </span>
+                      </label>
+                      <span className="text-xs text-slate-500">
+                        Up to 5 custom questions evaluated by AI
+                      </span>
+                    </div>
+
+                    {useCustomQuestions && (
+                      <div className="space-y-3 pt-1">
+                        <div className="space-y-2">
+                          {customQuestions.map((question, idx) => (
+                            <div key={idx} className="flex items-start gap-2">
+                              <span className="mt-2 w-6 shrink-0 text-xs font-mono font-semibold text-slate-500">
+                                Q{idx + 1}
+                              </span>
+                              <textarea
+                                rows={2}
+                                value={question}
+                                onChange={(e) => {
+                                  const next = [...customQuestions];
+                                  next[idx] = e.target.value;
+                                  setCustomQuestions(next);
+                                }}
+                                placeholder={`Enter custom interview question #${idx + 1} (e.g., Explain how you resolved a production bottleneck in your final-year project)...`}
+                                className="flex-1 rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm text-navy-900 placeholder:text-slate-400 focus:border-electric-500 focus:outline-none focus:ring-2 focus:ring-electric-500/20"
+                              />
+                              {customQuestions.length > 1 && (
+                                <Button
+                                  type="button"
+                                  variant="ghost"
+                                  size="sm"
+                                  onClick={() =>
+                                    setCustomQuestions((prev) =>
+                                      prev.filter((_, i) => i !== idx)
+                                    )
+                                  }
+                                  className="text-slate-500 hover:text-rose-600 shrink-0"
+                                >
+                                  Remove
+                                </Button>
+                              )}
+                            </div>
+                          ))}
+                        </div>
+
+                        <div className="flex flex-wrap items-center justify-between gap-3 pt-1">
+                          {customQuestions.length < 5 ? (
+                            <Button
+                              type="button"
+                              variant="outline"
+                              size="sm"
+                              onClick={() =>
+                                setCustomQuestions((prev) =>
+                                  prev.length < 5 ? [...prev, ""] : prev
+                                )
+                              }
+                            >
+                              + Add Another Question
+                            </Button>
+                          ) : (
+                            <span className="text-xs text-slate-500">
+                              Maximum 5 custom questions reached
+                            </span>
+                          )}
+
+                          <label className="flex items-center gap-2 cursor-pointer select-none text-xs font-medium text-slate-700">
+                            <input
+                              type="checkbox"
+                              checked={onlyCustomQuestions}
+                              onChange={(e) =>
+                                setOnlyCustomQuestions(e.target.checked)
+                              }
+                              className="h-3.5 w-3.5 rounded border-slate-300 text-electric-500 focus:ring-electric-500"
+                            />
+                            Practice ONLY my custom questions (skip AI follow-up questions)
+                          </label>
+                        </div>
+                      </div>
+                    )}
                   </div>
 
                   {errorMessage && (

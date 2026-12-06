@@ -69,8 +69,8 @@ export const PLATFORM_MODULES: PlatformModule[] = [
       "Impact bullet refinement for projects & internships",
       "Role-tailored CV versioning",
     ],
-    phaseLabel: "Phase 4",
-    status: "planned",
+    phaseLabel: "Phase 4 • Live",
+    status: "live",
     iconName: "FileText",
   },
   {

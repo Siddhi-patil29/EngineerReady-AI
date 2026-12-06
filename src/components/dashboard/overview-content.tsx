@@ -9,6 +9,7 @@ import {
   BookOpen,
   Calendar,
   Compass,
+  FileText,
   Info,
   Layers,
   Mic,
@@ -42,7 +43,7 @@ import {
 
 export interface DashboardActivityItem {
   id: string;
-  kind: "communication" | "interview";
+  kind: "communication" | "interview" | "resume";
   title: string;
   score: number | null;
   status: "completed" | "in_progress";
@@ -57,7 +58,8 @@ interface OverviewContentProps {
 function buildDimensions(
   branchId: string,
   communicationAvg: number,
-  interviewAvg: number
+  interviewAvg: number,
+  resumeAvg: number
 ): CompetencyDimension[] {
   if (branchId === "cse-it") {
     return [
@@ -82,7 +84,7 @@ function buildDimensions(
       {
         label: "ATS Resume & Project Impact",
         targetWeight: 85,
-        currentBaseline: 0,
+        currentBaseline: resumeAvg,
         description: "Quantified outcomes, repo hygiene, and keyword match.",
       },
     ];
@@ -110,7 +112,7 @@ function buildDimensions(
     {
       label: "Aptitude & Placement Readiness",
       targetWeight: 80,
-      currentBaseline: 0,
+      currentBaseline: resumeAvg,
       description: "Quantitative reasoning, ATS resume quality, and role alignment.",
     },
   ];
@@ -136,6 +138,9 @@ export function OverviewContent({
   const completedInterviews = recentSessions.filter(
     (s) => s.kind === "interview" && s.status === "completed" && typeof s.score === "number"
   );
+  const scoredResumes = recentSessions.filter(
+    (s) => s.kind === "resume" && typeof s.score === "number"
+  );
 
   const communicationAvg =
     completedComm.length > 0
@@ -153,7 +158,15 @@ export function OverviewContent({
         )
       : 0;
 
-  const scoredAll = [...completedComm, ...completedInterviews];
+  const resumeAvg =
+    scoredResumes.length > 0
+      ? Math.round(
+          scoredResumes.reduce((sum, s) => sum + (s.score ?? 0), 0) /
+            scoredResumes.length
+        )
+      : 0;
+
+  const scoredAll = [...completedComm, ...completedInterviews, ...scoredResumes];
   const overallAvg =
     scoredAll.length > 0
       ? Math.round(
@@ -162,11 +175,13 @@ export function OverviewContent({
         )
       : null;
 
-  const completedTotal = completedComm.length + completedInterviews.length;
+  const completedTotal =
+    completedComm.length + completedInterviews.length + scoredResumes.length;
   const dimensions = buildDimensions(
     activeBranch.id,
     communicationAvg,
-    interviewAvg
+    interviewAvg,
+    resumeAvg
   );
 
   return (
@@ -264,7 +279,7 @@ export function OverviewContent({
                 ? `Across ${completedTotal} evaluated session${
                     completedTotal === 1 ? "" : "s"
                   }`
-                : "Complete a Coach or Interview drill to score"}
+                : "Complete a Coach, Interview, or Resume audit to score"}
             </p>
           </CardContent>
         </Card>
@@ -282,8 +297,8 @@ export function OverviewContent({
             </div>
             <p className="mt-1 text-xs text-slate-500">
               {completedTotal > 0
-                ? `${completedComm.length} coach • ${completedInterviews.length} interview`
-                : "Communication & Interview modules live"}
+                ? `${completedComm.length} coach • ${completedInterviews.length} interview • ${scoredResumes.length} resume`
+                : "Coach, Interview & Resume Builder live"}
             </p>
           </CardContent>
         </Card>
@@ -314,10 +329,10 @@ export function OverviewContent({
           </CardHeader>
           <CardContent>
             <div className="text-2xl font-bold text-navy-900 font-mono">
-              Phase 3
+              Phase 4
             </div>
             <p className="mt-1 text-xs text-slate-500">
-              Communication Coach + Mock Interview live
+              Coach, Mock Interview &amp; Resume Builder live
             </p>
           </CardContent>
         </Card>
@@ -429,13 +444,17 @@ export function OverviewContent({
                       href={
                         session.kind === "interview"
                           ? "/dashboard/mock-interview"
-                          : "/dashboard/communication-coach"
+                          : session.kind === "resume"
+                            ? "/dashboard/resume-builder"
+                            : "/dashboard/communication-coach"
                       }
                       className="flex items-center justify-between gap-3 rounded-xl border border-slate-200 bg-slate-50/60 p-3 transition-colors hover:border-blue-200 hover:bg-electric-50/40"
                     >
                       <div className="flex items-center gap-2.5 min-w-0">
                         {session.kind === "interview" ? (
                           <Video className="h-4 w-4 text-electric-500 shrink-0" />
+                        ) : session.kind === "resume" ? (
+                          <FileText className="h-4 w-4 text-electric-500 shrink-0" />
                         ) : (
                           <Mic className="h-4 w-4 text-electric-500 shrink-0" />
                         )}
@@ -497,7 +516,7 @@ export function OverviewContent({
               Platform Modules
             </h3>
             <p className="text-sm text-slate-600">
-              Launch active modules or inspect upcoming Phase 4–9 roadmaps.
+              Launch active modules or inspect upcoming Phase 5–9 roadmaps.
             </p>
           </div>
           <Button variant="outline" size="sm" asChild>

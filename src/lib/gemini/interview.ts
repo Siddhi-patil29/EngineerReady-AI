@@ -140,6 +140,7 @@ export async function evaluateTurnAndAdvance(input: {
   context: InterviewConfigContext;
   transcript: InterviewTurn[];
   totalQuestions: number;
+  hasCustomNextQuestion?: boolean;
 }): Promise<AdvanceInterviewResult> {
   if (!isGeminiConfigured()) {
     throw new Error("GEMINI_NOT_CONFIGURED");
@@ -148,6 +149,7 @@ export async function evaluateTurnAndAdvance(input: {
   const ai = new GoogleGenAI({ apiKey: process.env.GEMINI_API_KEY!.trim() });
   const currentTurn = input.transcript[input.transcript.length - 1];
   const hasMoreQuestions = input.transcript.length < input.totalQuestions;
+  const shouldGenerateNext = hasMoreQuestions && !input.hasCustomNextQuestion;
 
   const transcriptText = input.transcript
     .map(
@@ -172,13 +174,15 @@ ${transcriptText}
 Instructions:
 1. Evaluate ONLY the candidate's latest answer (Q${currentTurn.index + 1}) honestly and rigorously on a 0-100 integer scale (turnScore), provide 2-3 sentences of specific turnFeedback grounded strictly in what the candidate actually said, and list 1-3 missingConcepts or deeper points they should have covered.
 2. ${
-    hasMoreQuestions
+    shouldGenerateNext
       ? `Generate the NEXT question (Q${
           input.transcript.length + 1
         } of ${input.totalQuestions}): either an adaptive follow-up probing a gap in Q${
           currentTurn.index + 1
         }, or a fresh topic from ${input.context.branchCode} (${ROUND_DESCRIPTIONS[input.context.interviewType]}) not yet covered.`
-      : `This was the FINAL question. Provide the complete end-of-interview scorecard across all ${input.totalQuestions} turns: technicalScore (0-100), problemSolvingScore (0-100), communicationScore (0-100), overallScore (0-100), hireReadiness ("Strong Ready" | "Ready with Polish" | "Needs Focused Prep"), 2-4 concrete strengths, 2-4 specific technical/communication gaps, and a concise 2-3 sentence finalSummary.`
+      : hasMoreQuestions
+        ? `The candidate has already queued their own next practice question, so do NOT generate a next question—only return the turn evaluation above.`
+        : `This was the FINAL question. Provide the complete end-of-interview scorecard across all ${input.totalQuestions} turns: technicalScore (0-100), problemSolvingScore (0-100), communicationScore (0-100), overallScore (0-100), hireReadiness ("Strong Ready" | "Ready with Polish" | "Needs Focused Prep"), 2-4 concrete strengths, 2-4 specific technical/communication gaps, and a concise 2-3 sentence finalSummary.`
   }`;
 
   const schemaProperties: Record<string, unknown> = {
@@ -199,7 +203,7 @@ Instructions:
 
   const requiredFields = ["turnScore", "turnFeedback", "missingConcepts"];
 
-  if (hasMoreQuestions) {
+  if (shouldGenerateNext) {
     schemaProperties.nextTopic = {
       type: Type.STRING,
       description: "Short 2-5 word topic label for the next question.",
@@ -209,7 +213,7 @@ Instructions:
       description: "Next adaptive interview question.",
     };
     requiredFields.push("nextTopic", "nextQuestion");
-  } else {
+  } else if (!hasMoreQuestions) {
     schemaProperties.technicalScore = {
       type: Type.INTEGER,
       description: "Overall technical depth score 0 to 100.",
@@ -286,7 +290,7 @@ Instructions:
     ),
   };
 
-  if (hasMoreQuestions) {
+  if (shouldGenerateNext) {
     result.nextTopic =
       typeof parsed.nextTopic === "string" && parsed.nextTopic.trim()
         ? parsed.nextTopic.trim()
@@ -295,7 +299,7 @@ Instructions:
       typeof parsed.nextQuestion === "string" && parsed.nextQuestion.trim()
         ? parsed.nextQuestion.trim()
         : `Building on your previous answer, what failure mode or edge case would you test first for ${input.context.targetRole}?`;
-  } else {
+  } else if (!hasMoreQuestions) {
     const overallScore = clampScore(parsed.overallScore);
     result.finalEvaluation = {
       technicalScore: clampScore(parsed.technicalScore),

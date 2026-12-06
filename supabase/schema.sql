@@ -176,8 +176,9 @@ create table if not exists public.mock_interviews (
   status text not null default 'in_progress' check (
     status in ('in_progress', 'completed')
   ),
-  total_questions integer not null default 5 check (total_questions between 3 and 8),
+  total_questions integer not null default 5 check (total_questions between 1 and 8),
   current_question_index integer not null default 0 check (current_question_index >= 0),
+  custom_questions text[] not null default '{}',
   transcript jsonb not null default '[]'::jsonb,
   technical_score integer check (technical_score is null or technical_score between 0 and 100),
   problem_solving_score integer check (problem_solving_score is null or problem_solving_score between 0 and 100),
@@ -225,3 +226,64 @@ create policy "Students can delete their own mock interviews"
   for delete
   to authenticated
   using ((select auth.uid()) = user_id);
+
+
+-- Phase 4: AI Resume & CV Builder
+create table if not exists public.resumes (
+  id uuid primary key default gen_random_uuid(),
+  user_id uuid not null references auth.users (id) on delete cascade,
+  title text not null check (char_length(trim(title)) between 1 and 150),
+  engineering_branch text not null,
+  target_role text not null check (char_length(trim(target_role)) between 1 and 120),
+  contact_info jsonb not null default '{}'::jsonb,
+  summary text not null default '',
+  education jsonb not null default '[]'::jsonb,
+  skills jsonb not null default '[]'::jsonb,
+  projects jsonb not null default '[]'::jsonb,
+  experience jsonb not null default '[]'::jsonb,
+  achievements text[] not null default '{}',
+  ats_score integer check (ats_score is null or ats_score between 0 and 100),
+  ats_feedback jsonb,
+  model_used text,
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now()
+);
+
+create index if not exists idx_resumes_user_updated
+  on public.resumes (user_id, updated_at desc);
+
+alter table public.resumes enable row level security;
+
+drop policy if exists "Students can view their own resumes" on public.resumes;
+create policy "Students can view their own resumes"
+  on public.resumes
+  for select
+  to authenticated
+  using ((select auth.uid()) = user_id);
+
+drop policy if exists "Students can insert their own resumes" on public.resumes;
+create policy "Students can insert their own resumes"
+  on public.resumes
+  for insert
+  to authenticated
+  with check ((select auth.uid()) = user_id);
+
+drop policy if exists "Students can update their own resumes" on public.resumes;
+create policy "Students can update their own resumes"
+  on public.resumes
+  for update
+  to authenticated
+  using ((select auth.uid()) = user_id)
+  with check ((select auth.uid()) = user_id);
+
+drop policy if exists "Students can delete their own resumes" on public.resumes;
+create policy "Students can delete their own resumes"
+  on public.resumes
+  for delete
+  to authenticated
+  using ((select auth.uid()) = user_id);
+
+drop trigger if exists resumes_set_updated_at on public.resumes;
+create trigger resumes_set_updated_at
+  before update on public.resumes
+  for each row execute procedure public.set_updated_at();

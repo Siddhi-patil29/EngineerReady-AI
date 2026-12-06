@@ -19,7 +19,7 @@ export default async function DashboardPage() {
   if (user.isAuthenticated && user.userId) {
     const supabase = await createClient();
     if (supabase) {
-      const [commRes, intRes] = await Promise.all([
+      const [commRes, intRes, resumeRes] = await Promise.all([
         supabase
           .from("communication_sessions")
           .select("id, prompt_title, overall_score, created_at")
@@ -31,6 +31,12 @@ export default async function DashboardPage() {
           .select("id, target_role, overall_score, status, created_at")
           .eq("user_id", user.userId)
           .order("created_at", { ascending: false })
+          .limit(20),
+        supabase
+          .from("resumes")
+          .select("id, title, ats_score, updated_at")
+          .eq("user_id", user.userId)
+          .order("updated_at", { ascending: false })
           .limit(20),
       ]);
 
@@ -56,6 +62,19 @@ export default async function DashboardPage() {
             score: row.overall_score ?? null,
             status: row.status === "completed" ? "completed" : "in_progress",
             created_at: row.created_at,
+          });
+        }
+      }
+
+      if (Array.isArray(resumeRes.data)) {
+        for (const row of resumeRes.data) {
+          recentSessions.push({
+            id: row.id,
+            kind: "resume",
+            title: `Resume: ${row.title}`,
+            score: typeof row.ats_score === "number" ? row.ats_score : null,
+            status: typeof row.ats_score === "number" ? "completed" : "in_progress",
+            created_at: row.updated_at,
           });
         }
       }

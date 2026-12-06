@@ -127,29 +127,51 @@ export async function POST(request: Request) {
         : branch.targetRoles[0] ?? "Graduate Engineer";
 
     const rawTotal = Number(body.totalQuestions);
-    const totalQuestions =
-      Number.isInteger(rawTotal) && rawTotal >= 3 && rawTotal <= 5
-        ? rawTotal
-        : 4;
+    const rawCustom = Array.isArray(body.customQuestions)
+      ? body.customQuestions
+          .filter((item): item is string => typeof item === "string")
+          .map((item) => item.trim().slice(0, 1000))
+          .filter(Boolean)
+          .slice(0, 5)
+      : [];
+    const onlyCustomQuestions =
+      Boolean(body.onlyCustomQuestions) && rawCustom.length > 0;
+
+    const totalQuestions = onlyCustomQuestions
+      ? rawCustom.length
+      : Math.max(
+          rawCustom.length,
+          Number.isInteger(rawTotal) && rawTotal >= 3 && rawTotal <= 5
+            ? rawTotal
+            : 4
+        );
 
     try {
-      const opening = await generateOpeningQuestion({
-        branchName: branch.name,
-        branchCode: branch.code,
-        coreSubjects: branch.coreSubjects,
-        interviewFocus: branch.interviewFocus,
-        interviewType,
-        difficulty,
-        targetRole,
-      });
-
-      const initialTranscript: InterviewTurn[] = [
-        {
+      let initialTurn: InterviewTurn;
+      if (rawCustom.length > 0) {
+        initialTurn = {
+          index: 0,
+          topic: "Custom Practice Q1",
+          question: rawCustom[0],
+        };
+      } else {
+        const opening = await generateOpeningQuestion({
+          branchName: branch.name,
+          branchCode: branch.code,
+          coreSubjects: branch.coreSubjects,
+          interviewFocus: branch.interviewFocus,
+          interviewType,
+          difficulty,
+          targetRole,
+        });
+        initialTurn = {
           index: 0,
           topic: opening.topic,
           question: opening.question,
-        },
-      ];
+        };
+      }
+
+      const initialTranscript: InterviewTurn[] = [initialTurn];
 
       const { data: created, error: insertError } = await supabase
         .from("mock_interviews")
@@ -163,6 +185,7 @@ export async function POST(request: Request) {
           total_questions: totalQuestions,
           current_question_index: 0,
           transcript: initialTranscript,
+          custom_questions: rawCustom,
           model_used: GEMINI_COACH_MODEL,
         })
         .select("*")
@@ -251,6 +274,14 @@ export async function POST(request: Request) {
       answer,
     };
 
+    const customList = Array.isArray(existing.custom_questions)
+      ? existing.custom_questions.filter(
+          (item: unknown): item is string =>
+            typeof item === "string" && item.trim().length > 0
+        )
+      : [];
+    const nextCustomQuestion = customList[transcript.length];
+
     try {
       const outcome = await evaluateTurnAndAdvance({
         context: {
@@ -264,6 +295,7 @@ export async function POST(request: Request) {
         },
         transcript,
         totalQuestions: existing.total_questions,
+        hasCustomNextQuestion: Boolean(nextCustomQuestion),
       });
 
       transcript[lastIdx] = {
@@ -274,7 +306,13 @@ export async function POST(request: Request) {
       };
 
       const isFinal = Boolean(outcome.finalEvaluation);
-      if (!isFinal && outcome.nextQuestion && outcome.nextTopic) {
+      if (!isFinal && nextCustomQuestion) {
+        transcript.push({
+          index: transcript.length,
+          topic: `Custom Practice Q${transcript.length + 1}`,
+          question: nextCustomQuestion,
+        });
+      } else if (!isFinal && outcome.nextQuestion && outcome.nextTopic) {
         transcript.push({
           index: transcript.length,
           topic: outcome.nextTopic,
